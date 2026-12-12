@@ -1,3 +1,4 @@
+import { MAPTILER_API_KEY } from '../config.js';
 import { analyzeNotam } from '../parser/notam-parser.js';
 import { ui, updateSidebarInfo, initUIEventListeners } from '../ui/ui-controller.js';
 import { setupMapResources, updateMapSource } from './map-layers.js';
@@ -13,15 +14,22 @@ let currentStackIndex = 0;
 let selectionMarkers = [];
 let isSatellite = false;
 
+const getMapStyleUrl = (styleName) =>
+    `https://api.maptiler.com/maps/${styleName}/style.json?key=${encodeURIComponent(MAPTILER_API_KEY)}`;
+
 /**
  * Main initialization
  */
 document.addEventListener('DOMContentLoaded', function () {
+    if (!MAPTILER_API_KEY) {
+        console.warn('MAPTILER_API_KEY is not configured. Create a .env file locally or set the MAPTILER_API_KEY GitHub Actions secret.');
+    }
+
     const map = new maplibregl.Map({
         container: 'map',
         zoom: 3,
         center: [-98, 39],
-        style: 'https://api.maptiler.com/maps/basic/style.json?key=N4odKOFgILAX4nqNXz1J',
+        style: getMapStyleUrl('basic'),
     });
 
     map.addControl(new maplibregl.NavigationControl());
@@ -52,10 +60,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // View Change (Satellite/OSM)
         ui.btnToggleView.onclick = () => {
             isSatellite = !isSatellite;
-            map.setStyle(isSatellite
-                ? 'https://api.maptiler.com/maps/hybrid/style.json?key=N4odKOFgILAX4nqNXz1J'
-                : 'https://api.maptiler.com/maps/basic/style.json?key=N4odKOFgILAX4nqNXz1J'
-            );
+            map.setStyle(getMapStyleUrl(isSatellite ? 'hybrid' : 'basic'));
             map.once('idle', () => applyFiltersAndRender(map, false));
         };
 

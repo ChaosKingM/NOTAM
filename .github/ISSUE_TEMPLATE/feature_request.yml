@@ -1,0 +1,56 @@
+name: Feature Request
+description: Suggest a new feature, parser capability, or map improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to improve SKYJOS? Share the use case and details below.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: Describe the problem you are trying to solve or the aviation workflow you want to improve.
+      placeholder: "e.g., Currently the parser does not handle..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the feature or behavior you would like to see added.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - NOTAM Parser (src/frontend/js/parser/)
+        - Map Visualization & Layers (src/frontend/js/map/)
+        - UI / Filters / Export (src/frontend/js/ui/)
+        - Geospatial Utilities (src/frontend/js/utils/)
+        - Local Dev Server (src/backend/)
+        - Documentation / Tooling
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative approaches or workarounds you have considered.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Add sample NOTAM formats, mockups, or references that help illustrate the request.
+    validations:
+      required: false

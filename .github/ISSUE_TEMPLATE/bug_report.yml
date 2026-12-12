@@ -1,0 +1,75 @@
+name: Bug Report
+description: Report a parsing error, map rendering issue, or unexpected behavior in SKYJOS.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please fill out the details below so we can reproduce and fix the issue quickly.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A clear and concise description of what the bug is.
+    validations:
+      required: true
+
+  - type: textarea
+    id: notam-sample
+    attributes:
+      label: Sample NOTAM Input (if applicable)
+      description: Paste the raw NOTAM text that triggers the issue (remove any private or sensitive information).
+      placeholder: "!PNM 07/580 ZMP OBST WIND TURBINE FARM WI AN AREA DEFINED AS 5NM RADIUS OF 442334N0984821W ..."
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Step-by-step instructions to reproduce the behavior.
+      placeholder: |
+        1. Open the app
+        2. Paste the NOTAM text into the Analyzer panel
+        3. Click "Analyze & Plot Area"
+        4. Observe the error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What actually happened (include any browser console errors or screenshots if helpful).
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Where did this happen?
+      options:
+        - Live GitHub Pages deployment
+        - Local dev server (npm run dev)
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, operating system, and Node.js version (if running locally).
+      placeholder: "e.g., Chrome 131 on Windows 11 / Node.js v22.x"
+    validations:
+      required: true
