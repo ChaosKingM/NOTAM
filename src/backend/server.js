@@ -19,22 +19,33 @@ if (fs.existsSync(envPath)) {
 }
 
 const app = express();
-const port = 3000;
+const port = Number(process.env.PORT) || 3000;
 
-app.use(express.json());
+// Basic security headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+app.use(express.json({ limit: '1mb' }));
 
 // Expose public client configuration from environment variables for local dev
 app.get('/js/config.js', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.type('application/javascript');
   res.send(
-    `export const MAPTILER_API_KEY = ${JSON.stringify(process.env.MAPTILER_API_KEY || '')};\n`
+    `export const MAPTILER_API_KEY = ${JSON.stringify((process.env.MAPTILER_API_KEY || '').trim())};\n`
   );
 });
 
 app.use(express.static(path.join(__dirname, '../frontend')));
 
-// We start the server
-app.listen(port, () => {
-  console.log(`Express server listening in http://localhost:${port}`);
-});
+// Start the server when run directly
+if (require.main === module) {
+  app.listen(port, () => {
+    console.log(`Express server listening in http://localhost:${port}`);
+  });
+}
+
+module.exports = { app };

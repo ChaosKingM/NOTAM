@@ -38,7 +38,7 @@ jobs:
           if [ -z "$MAPTILER_API_KEY" ]; then
             echo "::warning::MAPTILER_API_KEY secret is not set; map tiles will not load."
           fi
-          node -e "const fs = require('fs'); fs.writeFileSync('src/frontend/js/config.js', 'export const MAPTILER_API_KEY = ' + JSON.stringify(process.env.MAPTILER_API_KEY || '') + ';\n');"
+          node -e "const fs = require('fs'); fs.writeFileSync('src/frontend/js/config.js', 'export const MAPTILER_API_KEY = ' + JSON.stringify((process.env.MAPTILER_API_KEY || '').trim()) + ';\n');"
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact

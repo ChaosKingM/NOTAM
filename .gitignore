@@ -28,7 +28,7 @@ build/
 
 # Local AI / workspace tooling
 .agents/
-antigravity-skills-2.0.0.zip
+antigravity-skills-*.zip
 
 # IDEs & Editors
 .vscode/*

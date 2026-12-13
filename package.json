@@ -2,9 +2,10 @@
   "name": "notam",
   "version": "1.0.0",
   "description": "",
-  "main": "main.js",
+  "main": "src/backend/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node ./src/backend/server.js",
+    "test": "node --test tests/*.test.mjs",
     "dev": "nodemon ./src/backend/server.js"
   },
   "repository": {
