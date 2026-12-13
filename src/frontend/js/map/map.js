@@ -15,7 +15,7 @@ let selectionMarkers = [];
 let isSatellite = false;
 
 const getMapStyleUrl = (styleName) =>
-    `https://api.maptiler.com/maps/${styleName}/style.json?key=${encodeURIComponent(MAPTILER_API_KEY)}`;
+    `https://api.maptiler.com/maps/${styleName}/style.json?key=${encodeURIComponent((MAPTILER_API_KEY || '').trim())}`;
 
 /**
  * Main initialization
