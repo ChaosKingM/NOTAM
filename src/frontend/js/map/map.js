@@ -40,6 +40,7 @@ let selectedNotamStack = [];
 let currentStackIndex = 0;
 let activeNotamPopup = null;
 let isSatellite = false;
+let isStyleReady = false;
 
 const getMapStyleUrl = (styleName) =>
     `https://api.maptiler.com/maps/${styleName}/style.json?key=${encodeURIComponent((MAPTILER_API_KEY || '').trim())}`;
@@ -110,11 +111,21 @@ document.addEventListener('DOMContentLoaded', function () {
 
     map.addControl(new maplibregl.NavigationControl());
 
-    map.on('load', () => {
+    if (map.isStyleLoaded()) {
+        isStyleReady = true;
+        setupMapResources(map);
+    }
+
+    map.on('style.load', () => {
+        isStyleReady = true;
         setupMapResources(map);
         initKmlMapInteractions(map);
         if (allNotams.length > 0) {
             applyFiltersAndRender(map, false);
+        }
+        rehydrateKmlLayers(map);
+        if (selectedNotamStack.length > 0) {
+            showCurrentFromStack(map, null, false);
         }
     });
 
@@ -188,10 +199,10 @@ document.addEventListener('DOMContentLoaded', function () {
                         addKmlLayers(map, results);
                         refreshKmlUI();
                     };
-                    if (map.isStyleLoaded()) {
+                    if (isStyleReady) {
                         addNow();
                     } else {
-                        map.once('load', addNow);
+                        map.once('style.load', addNow);
                     }
                 }
 
@@ -222,15 +233,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // View Change (Satellite/OSM)
         ui.btnToggleView.onclick = () => {
             isSatellite = !isSatellite;
+            isStyleReady = false;
             map.setStyle(getMapStyleUrl(isSatellite ? 'hybrid' : 'basic'));
-            map.once('style.load', () => {
-                setupMapResources(map);
-                applyFiltersAndRender(map, false);
-                rehydrateKmlLayers(map);
-                if (selectedNotamStack.length > 0) {
-                    showCurrentFromStack(map, null, false);
-                }
-            });
         };
 
         // Cursor pointer feedback over NOTAM shapes
@@ -339,7 +343,10 @@ document.addEventListener('DOMContentLoaded', function () {
      * Filters current NOTAMs and renders them on the map.
      */
     function applyFiltersAndRender(map, shouldFly = true) {
-        if (!map.isStyleLoaded()) return;
+        if (!isStyleReady) {
+            map.once('style.load', () => applyFiltersAndRender(map, shouldFly));
+            return;
+        }
         setupMapResources(map);
 
         const altFilter = readAltitudeFilter();
