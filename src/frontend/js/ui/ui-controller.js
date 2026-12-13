@@ -39,7 +39,11 @@ function collectUiRefs() {
         btnCloseDetails: document.getElementById('btn-close-details'),
         btnClearAll: document.getElementById('btn-clear-all'),
         latField: document.getElementById('lat-field'),
-        lonField: document.getElementById('lon-field')
+        lonField: document.getElementById('lon-field'),
+        kmlFileInput: document.getElementById('kml-file-input'),
+        kmlStatus: document.getElementById('kml-status'),
+        kmlLayerList: document.getElementById('kml-layer-list'),
+        btnKmlClearAll: document.getElementById('btn-kml-clear-all')
     });
 }
 
@@ -51,6 +55,7 @@ let feedbackTimer = null;
 export function initUIEventListeners() {
     collectUiRefs();
 
+    // Handle collapsible sections
     const headers = document.querySelectorAll('.collapsible-header');
     headers.forEach((header) => {
         header.onclick = () => {
@@ -59,6 +64,7 @@ export function initUIEventListeners() {
         };
     });
 
+    // Handle sidebar toggle
     const btnToggle = ui.btnToggleSidebar;
     if (btnToggle) {
         btnToggle.onclick = () => {
@@ -79,6 +85,7 @@ export function initUIEventListeners() {
 
 /**
  * Shows a temporary non-blocking status feedback message inside the selection card.
+ * @param {string} message
  */
 export function showCopyFeedback(message) {
     if (!ui.copyFeedback) return;
@@ -91,6 +98,9 @@ export function showCopyFeedback(message) {
 
 /**
  * Updates the floating selection card with full details + raw NOTAM text.
+ * @param {Object|null} data - Processed NOTAM data
+ * @param {number} currentIdx - Current index in the stack
+ * @param {number} stackTotal - Total number of NOTAMs in the stack
  */
 export function updateSidebarInfo(data, currentIdx = 0, stackTotal = 1) {
     if (!ui.infoPanel) return;
@@ -142,7 +152,8 @@ export function updateSidebarInfo(data, currentIdx = 0, stackTotal = 1) {
 }
 
 /**
- * Updates altitude input labels dynamically when switching between FT and FL.
+ * Updates the altitude input labels dynamically when switching between FT and FL.
+ * @param {'ALL'|'AGL'|'MSL'|'FL'} datum
  */
 export function updateAltitudeFilterLabels(datum) {
     if (!ui.labelAltMin || !ui.labelAltMax) return;
@@ -173,7 +184,84 @@ export function updateFilterMatchCount(shown, total) {
 }
 
 /**
+ * Renders the compact list of currently loaded KML/KMZ stacked layers safely via DOM nodes.
+ * @param {Array} layers
+ * @param {{ onRemove: (id: string) => void }} callbacks
+ */
+export function renderKmlLayerList(layers, { onRemove }) {
+    if (!ui.kmlLayerList || !ui.btnKmlClearAll) return;
+
+    ui.kmlLayerList.replaceChildren();
+
+    layers.forEach((layer) => {
+        const li = document.createElement('li');
+        li.className = 'kml-layer-item';
+
+        const swatch = document.createElement('span');
+        swatch.className = 'kml-color-swatch';
+        swatch.style.backgroundColor = layer.color;
+        swatch.title = `Fallback layer color: ${layer.color}`;
+
+        const meta = document.createElement('div');
+        meta.className = 'kml-layer-meta';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'kml-layer-name';
+        nameEl.textContent = layer.fileName;
+        nameEl.title = layer.fileName;
+
+        const subEl = document.createElement('div');
+        subEl.className = 'kml-layer-sub';
+        subEl.textContent = `${layer.featureCount} feature${layer.featureCount === 1 ? '' : 's'}`;
+
+        meta.appendChild(nameEl);
+        meta.appendChild(subEl);
+
+        if (layer.warning) {
+            const warnEl = document.createElement('div');
+            warnEl.className = 'kml-layer-warning';
+            warnEl.textContent = `⚠ ${layer.warning}`;
+            meta.appendChild(warnEl);
+        }
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'kml-remove-btn';
+        removeBtn.textContent = '✕';
+        removeBtn.title = `Remove ${layer.fileName}`;
+        removeBtn.setAttribute('aria-label', `Remove ${layer.fileName}`);
+        removeBtn.onclick = () => onRemove(layer.id);
+
+        li.appendChild(swatch);
+        li.appendChild(meta);
+        li.appendChild(removeBtn);
+        ui.kmlLayerList.appendChild(li);
+    });
+
+    ui.btnKmlClearAll.style.display = layers.length > 0 ? 'block' : 'none';
+}
+
+/**
+ * Displays or clears status / warning / error messages in the KML/KMZ section.
+ * @param {string|null} message
+ * @param {'info'|'warning'|'error'} type
+ */
+export function setKmlStatus(message, type = 'info') {
+    if (!ui.kmlStatus) return;
+    if (!message) {
+        ui.kmlStatus.textContent = '';
+        ui.kmlStatus.style.display = 'none';
+        ui.kmlStatus.className = 'kml-status';
+        return;
+    }
+    ui.kmlStatus.textContent = message;
+    ui.kmlStatus.className = `kml-status ${type}`;
+    ui.kmlStatus.style.display = 'block';
+}
+
+/**
  * Shows/Hides collapsible sections.
+ * @param {string} id - ID of the content to collapse
  */
 export function toggleSection(id) {
     const content = document.getElementById(id);

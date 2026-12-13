@@ -6,10 +6,24 @@ import {
     updateSidebarInfo,
     showCopyFeedback,
     updateAltitudeFilterLabels,
-    updateFilterMatchCount
+    updateFilterMatchCount,
+    renderKmlLayerList,
+    setKmlStatus
 } from '../ui/ui-controller.js';
 import { setupMapResources, updateMapSource } from './map-layers.js';
 import { addMarker, clearMarkers } from './map-markers.js';
+import {
+    initKmlMapInteractions,
+    handleKmlMapClick,
+    addKmlLayers,
+    removeKmlLayer,
+    clearAllKmlLayers,
+    rehydrateKmlLayers,
+    getKmlLayers,
+    closeKmlPopup,
+    getActiveKmlLayerIds
+} from './kml-layers.js';
+import { parseKmlFiles } from '../utils/kml-client.js';
 import { escapeHtml } from '../utils/sanitize.js';
 import {
     createCircleFeature,
@@ -98,12 +112,25 @@ document.addEventListener('DOMContentLoaded', function () {
 
     map.on('load', () => {
         setupMapResources(map);
+        initKmlMapInteractions(map);
         if (allNotams.length > 0) {
             applyFiltersAndRender(map, false);
         }
     });
 
     bindUIEvents(map);
+
+    function refreshKmlUI() {
+        renderKmlLayerList(getKmlLayers(), {
+            onRemove: (id) => {
+                removeKmlLayer(map, id);
+                refreshKmlUI();
+                if (getKmlLayers().length === 0) {
+                    setKmlStatus(null);
+                }
+            }
+        });
+    }
 
     function clearNotamSelection() {
         selectedNotamStack = [];
@@ -114,6 +141,9 @@ document.addEventListener('DOMContentLoaded', function () {
         updateMapSource(map, 'selected-shape', null);
     }
 
+    /**
+     * Binds UI events to map logic.
+     */
     function bindUIEvents(map) {
         // NOTAM Analyzer
         ui.analyzerBtn.onclick = () => {
@@ -136,6 +166,59 @@ document.addEventListener('DOMContentLoaded', function () {
         if (ui.filterAltDatum) ui.filterAltDatum.onchange = triggerFilter;
         if (ui.filterAltCrossFl) ui.filterAltCrossFl.onchange = triggerFilter;
 
+        // KML / KMZ Stacked File Upload
+        if (ui.kmlFileInput) {
+            ui.kmlFileInput.addEventListener('change', async (event) => {
+                const input = event.target;
+                const selectedFiles = Array.from(input.files || []);
+                // Immediately reset input.value so user can re-upload a deleted file later
+                input.value = '';
+
+                if (selectedFiles.length === 0) return;
+
+                setKmlStatus(
+                    `Loading ${selectedFiles.length} file${selectedFiles.length > 1 ? 's' : ''}…`,
+                    'info'
+                );
+
+                const { results, errors } = await parseKmlFiles(selectedFiles);
+
+                if (results.length > 0) {
+                    const addNow = () => {
+                        addKmlLayers(map, results);
+                        refreshKmlUI();
+                    };
+                    if (map.isStyleLoaded()) {
+                        addNow();
+                    } else {
+                        map.once('load', addNow);
+                    }
+                }
+
+                const warningMessages = results
+                    .filter((r) => Array.isArray(r.warnings) && r.warnings.length > 0)
+                    .map((r) => `${r.fileName}: ${r.warnings.join(' ')}`);
+                const errorMessages = errors.map((e) => `${e.fileName}: ${e.error}`);
+
+                if (errorMessages.length > 0) {
+                    setKmlStatus(errorMessages.join(' | '), 'error');
+                } else if (warningMessages.length > 0) {
+                    setKmlStatus(warningMessages.join(' | '), 'warning');
+                } else {
+                    setKmlStatus(null);
+                }
+            });
+        }
+
+        // KML Global Clear All
+        if (ui.btnKmlClearAll) {
+            ui.btnKmlClearAll.onclick = () => {
+                clearAllKmlLayers(map);
+                refreshKmlUI();
+                setKmlStatus(null);
+            };
+        }
+
         // View Change (Satellite/OSM)
         ui.btnToggleView.onclick = () => {
             isSatellite = !isSatellite;
@@ -143,6 +226,7 @@ document.addEventListener('DOMContentLoaded', function () {
             map.once('style.load', () => {
                 setupMapResources(map);
                 applyFiltersAndRender(map, false);
+                rehydrateKmlLayers(map);
                 if (selectedNotamStack.length > 0) {
                     showCurrentFromStack(map, null, false);
                 }
@@ -154,13 +238,15 @@ document.addEventListener('DOMContentLoaded', function () {
             const notamLayerIds = ['notam-fill', 'notam-line', 'selected-fill', 'selected-line-highlight'].filter(
                 (id) => Boolean(map.getLayer(id))
             );
-            if (notamLayerIds.length === 0) return;
+            const kmlIds = getActiveKmlLayerIds(map);
+            const queryLayers = [...notamLayerIds, ...kmlIds];
+            if (queryLayers.length === 0) return;
 
-            const hits = map.queryRenderedFeatures(e.point, { layers: notamLayerIds });
+            const hits = map.queryRenderedFeatures(e.point, { layers: queryLayers });
             map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
         });
 
-        // Click on the map for NOTAM selection (popup + full card)
+        // Coordinated Click on the map (NOTAM shapes + stacked KML layers)
         map.on('click', (e) => {
             const notamLayerIds = ['notam-fill', 'notam-line'].filter((id) => Boolean(map.getLayer(id)));
             const notamFeatures =
@@ -169,6 +255,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     : [];
 
             if (notamFeatures.length > 0) {
+                closeKmlPopup();
                 const ids = [...new Set(notamFeatures.map((f) => f.properties.id))];
                 selectedNotamStack = ids.map((id) => allNotams[id]).filter(Boolean);
                 currentStackIndex = 0;
@@ -176,7 +263,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
+            // Otherwise check KML/KMZ stacked layers
+            const hitKml = handleKmlMapClick(map, e);
+            if (hitKml) {
+                clearNotamSelection();
+                return;
+            }
+
+            // Clicked empty map space
             clearNotamSelection();
+            closeKmlPopup();
         });
 
         // NOTAM stack navigation
@@ -222,6 +318,9 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     }
 
+    /**
+     * Reads current filter UI controls and converts FL bounds to feet when FL datum is selected.
+     */
     function readAltitudeFilter() {
         const datum = ui.filterAltDatum ? ui.filterAltDatum.value : 'ALL';
         const rawMin = ui.filterAltMin && ui.filterAltMin.value !== '' ? Number(ui.filterAltMin.value) : null;
@@ -236,6 +335,9 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     }
 
+    /**
+     * Filters current NOTAMs and renders them on the map.
+     */
     function applyFiltersAndRender(map, shouldFly = true) {
         if (!map.isStyleLoaded()) return;
         setupMapResources(map);
@@ -257,6 +359,9 @@ document.addEventListener('DOMContentLoaded', function () {
         renderData(map, filtered, shouldFly);
     }
 
+    /**
+     * Draws filtered NOTAMs in GeoJSON layers and vertex/center markers.
+     */
     function renderData(map, data, shouldFly = true) {
         clearMarkers('notam');
         clearMarkers('selection');
@@ -268,6 +373,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const globalIdx = allNotams.indexOf(n);
 
             const selectThisNotam = (coord) => {
+                closeKmlPopup();
                 selectedNotamStack = [n];
                 currentStackIndex = 0;
                 showCurrentFromStack(map, [coord.lon, coord.lat], true);
@@ -326,6 +432,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    /**
+     * Shows the detail card + MapLibre popup for the selected NOTAM and highlights it.
+     */
     function showCurrentFromStack(map, clickLngLat = null, shouldFly = true) {
         if (selectedNotamStack.length === 0) return;
         const data = selectedNotamStack[currentStackIndex];
