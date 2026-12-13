@@ -27,13 +27,22 @@
             <span id="notam-counter">1 of 1</span>
             <button id="btn-next-notam" aria-label="Next NOTAM">▶</button>
         </nav>
-        <section>
-            <h3 id="info-type">NOTAM INFO</h3>
+        <section class="details-body">
+            <div class="details-header">
+                <span id="info-notam-id" class="notam-id-badge" style="display: none;"></span>
+                <h3 id="info-type">NOTAM INFO</h3>
+            </div>
             <p id="info-coords">Coordinates: --</p>
             <p id="info-alt">Altitude: --</p>
             <p id="info-date">Dates: --</p>
+            <div class="raw-notam-box">
+                <span class="raw-notam-label">Full NOTAM Text</span>
+                <pre id="info-raw-notam">--</pre>
+            </div>
         </section>
+        <div id="copy-feedback" class="copy-feedback" aria-live="polite"></div>
         <footer class="actions">
+            <button id="btn-copy-raw" class="secondary-btn">Copy NOTAM</button>
             <button id="btn-copy" class="secondary-btn">Copy JSON</button>
             <button id="btn-download" class="secondary-btn">Download CSV</button>
         </footer>
@@ -51,10 +60,75 @@
 
             <section id="analyzer-section">
                 <h2>NOTAM Analyzer</h2>
-                <textarea id="notam-input" rows="6"
+                <textarea id="notam-input" rows="5"
                     placeholder="Paste NOTAM text here... (Example: !PNM 07/580 ZMP OBST...)"></textarea>
-                <button id="btn-analyzer">Analyze & Plot Area</button>
-                <button id="btn-clear-all" class="secondary-btn" style="margin-top: 12px; border-color: rgba(255, 82, 82, 0.4); color: #ff8a80;">Clear All & Reset</button>
+                <button id="btn-analyzer">Analyze &amp; Plot Area</button>
+                <button id="btn-clear-all" class="secondary-btn danger-btn">Clear NOTAMs &amp; Reset</button>
+            </section>
+
+            <section id="kml-section">
+                <div class="collapsible-header" data-target="kml-content">
+                    <h2>KML / KMZ Layers</h2>
+                    <span class="toggle-icon">▼</span>
+                </div>
+                <div id="kml-content" class="collapsible-content">
+                    <label for="kml-file-input" class="file-upload-label">
+                        <span>+ Add KML / KMZ Files</span>
+                        <small>Read-only &middot; Stack multiple layers</small>
+                    </label>
+                    <input type="file" id="kml-file-input" class="sr-only-input" multiple accept=".kml,.kmz" />
+
+                    <div id="kml-status" class="kml-status" role="status" aria-live="polite" style="display: none;"></div>
+
+                    <ul id="kml-layer-list" class="kml-layer-list"></ul>
+
+                    <button id="btn-kml-clear-all" class="secondary-btn danger-btn" style="display: none;">
+                        Clear All KML
+                    </button>
+                </div>
+            </section>
+
+            <section id="filters-section">
+                <div class="collapsible-header collapsed" data-target="filters-content">
+                    <h2>Filters</h2>
+                    <span class="toggle-icon">▼</span>
+                </div>
+                <div id="filters-content" class="collapsible-content collapsed">
+                    <label for="filter-alt-datum">Altitude Reference</label>
+                    <select id="filter-alt-datum">
+                        <option value="ALL">All (AGL / MSL / FL)</option>
+                        <option value="AGL">AGL (Above Ground Level)</option>
+                        <option value="MSL">MSL (Mean Sea Level)</option>
+                        <option value="FL">FL (Flight Level)</option>
+                    </select>
+                    <p class="filter-hint">
+                        <strong>AGL</strong>: ground ref &middot; <strong>MSL</strong>: sea level &middot; <strong>FL</strong>: pressure (&times;100 ft)
+                    </p>
+
+                    <div class="filter-group">
+                        <div>
+                            <label for="filter-alt-min" id="label-alt-min">Min Alt (FT)</label>
+                            <input type="number" id="filter-alt-min" min="0" placeholder="0">
+                        </div>
+                        <div>
+                            <label for="filter-alt-max" id="label-alt-max">Max Alt (FT)</label>
+                            <input type="number" id="filter-alt-max" min="0" placeholder="Any">
+                        </div>
+                    </div>
+
+                    <label class="checkbox-row" for="filter-alt-cross-fl">
+                        <input type="checkbox" id="filter-alt-cross-fl" checked>
+                        <span>Compare FL with MSL (&times;100 ft)</span>
+                    </label>
+
+                    <label>Date Range (YYMMDD)</label>
+                    <div class="filter-group">
+                        <input type="text" id="filter-date-start" placeholder="Start" aria-label="Start Date">
+                        <input type="text" id="filter-date-end" placeholder="End" aria-label="End Date">
+                    </div>
+
+                    <div id="filter-match-count" class="filter-match-count" style="display: none;"></div>
+                </div>
             </section>
 
             <section id="quick-mark-section">
@@ -74,23 +148,6 @@
                         </div>
                     </div>
                     <button id="btn-map-mark">Fly to Coord</button>
-                </div>
-            </section>
-
-            <section id="filters-section">
-                <div class="collapsible-header collapsed" data-target="filters-content">
-                    <h2>Filters</h2>
-                    <span class="toggle-icon">▼</span>
-                </div>
-                <div id="filters-content" class="collapsible-content collapsed">
-                    <label for="filter-alt">Min Altitude (FT)</label>
-                    <input type="number" id="filter-alt" value="0">
-
-                    <label>Date Range (YYMMDD)</label>
-                    <div class="filter-group">
-                        <input type="text" id="filter-date-start" placeholder="Start" aria-label="Start Date">
-                        <input type="text" id="filter-date-end" placeholder="End" aria-label="End Date">
-                    </div>
                 </div>
             </section>
 
