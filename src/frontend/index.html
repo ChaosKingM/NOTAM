@@ -66,6 +66,28 @@
                 <button id="btn-clear-all" class="secondary-btn danger-btn">Clear NOTAMs &amp; Reset</button>
             </section>
 
+            <section id="kml-section">
+                <div class="collapsible-header" data-target="kml-content">
+                    <h2>KML / KMZ Layers</h2>
+                    <span class="toggle-icon">▼</span>
+                </div>
+                <div id="kml-content" class="collapsible-content">
+                    <label for="kml-file-input" class="file-upload-label">
+                        <span>+ Add KML / KMZ Files</span>
+                        <small>Read-only &middot; Stack multiple layers</small>
+                    </label>
+                    <input type="file" id="kml-file-input" class="sr-only-input" multiple accept=".kml,.kmz" />
+
+                    <div id="kml-status" class="kml-status" role="status" aria-live="polite" style="display: none;"></div>
+
+                    <ul id="kml-layer-list" class="kml-layer-list"></ul>
+
+                    <button id="btn-kml-clear-all" class="secondary-btn danger-btn" style="display: none;">
+                        Clear All KML
+                    </button>
+                </div>
+            </section>
+
             <section id="filters-section">
                 <div class="collapsible-header collapsed" data-target="filters-content">
                     <h2>Filters</h2>
