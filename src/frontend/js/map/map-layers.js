@@ -4,7 +4,7 @@
  * @param {Object} map - MapLibre GL Instance
  */
 export function setupMapResources(map) {
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !map.getStyle()) return;
 
     if (!map.getSource('notam-shapes')) {
         map.addSource('notam-shapes', {
@@ -76,7 +76,7 @@ export function setupMapResources(map) {
  * @param {Array|Object|null} data - Features to set
  */
 export function updateMapSource(map, sourceId, data) {
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map) return;
     const source = map.getSource(sourceId);
     if (!source) return;
 

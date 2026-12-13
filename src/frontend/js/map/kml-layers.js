@@ -112,7 +112,7 @@ export function handleKmlMapClick(map, e) {
  * Adds a single layer entry's isolated source and geometry-typed sublayers to MapLibre.
  */
 function attachEntryToMap(map, entry) {
-    if (!map.isStyleLoaded()) return;
+    if (!map || !map.getStyle()) return;
 
     // Ensure clean state before re-adding (safe during style switches)
     for (const layerId of entry.layerIds) {
