@@ -47,7 +47,12 @@ jobs:
         run: node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8'))"
 
       - name: Check backend syntax (CommonJS)
-        run: node --check src/backend/server.js
+        shell: bash
+        run: |
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --check "$file"
+          done < <(find src/backend -type f -name '*.js' -print0)
 
       - name: Check frontend syntax (ES Modules)
         shell: bash
@@ -65,3 +70,6 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Run automated unit & integration tests
+        run: npm test
