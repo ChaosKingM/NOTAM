@@ -14,6 +14,7 @@ interface NotamDetailsCardProps {
   notam: NotamItem;
   currentIndex: number;
   stackTotal: number;
+  isMobile?: boolean;
   onStep: (delta: number) => void;
   onClose: () => void;
 }
@@ -22,6 +23,7 @@ export function NotamDetailsCard({
   notam,
   currentIndex,
   stackTotal,
+  isMobile = false,
   onStep,
   onClose,
 }: NotamDetailsCardProps) {
@@ -83,10 +85,25 @@ export function NotamDetailsCard({
     <aside
       id="selection-details"
       aria-label="NOTAM Inspector"
-      className="hud-glass fixed right-4 top-4 z-20 flex max-h-[calc(100vh-116px)] w-[min(360px,calc(100vw-96px))] flex-col overflow-hidden rounded-2xl !border-active-amber/40"
+      style={isMobile ? { bottom: 'var(--mobile-sheet-bottom)' } : undefined}
+      className={
+        isMobile
+          ? 'hud-glass fixed inset-x-3 z-20 flex max-h-[58dvh] flex-col overflow-hidden rounded-2xl !border-active-amber/40'
+          : 'hud-glass fixed right-4 top-4 z-20 flex max-h-[calc(100vh-116px)] w-[min(360px,calc(100vw-96px))] flex-col overflow-hidden rounded-2xl !border-active-amber/40'
+      }
     >
+      {isMobile && (
+        <div className="flex shrink-0 justify-center pt-2">
+          <span aria-hidden="true" className="h-1 w-9 rounded-full bg-active-amber/45" />
+        </div>
+      )}
+
       {/* Inspector Header Bar */}
-      <header className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3.5">
+      <header
+        className={`flex shrink-0 items-center justify-between gap-2 px-4 pb-2 ${
+          isMobile ? 'pt-2' : 'pt-3.5'
+        }`}
+      >
         <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-active-amber">
           <span>Inspector</span>
           {stackTotal > 1 && (
@@ -108,7 +125,9 @@ export function NotamDetailsCard({
                 onClick={() => onStep(-1)}
                 title="Previous overlapping NOTAM"
                 aria-label="Previous NOTAM"
-                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-radar-cyan transition hover:bg-white/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
+                className={`flex cursor-pointer items-center justify-center rounded-md text-radar-cyan transition hover:bg-white/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent ${
+                  isMobile ? 'h-8 w-8' : 'h-6 w-6'
+                }`}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -118,7 +137,9 @@ export function NotamDetailsCard({
                 onClick={() => onStep(1)}
                 title="Next overlapping NOTAM"
                 aria-label="Next NOTAM"
-                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-radar-cyan transition hover:bg-white/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
+                className={`flex cursor-pointer items-center justify-center rounded-md text-radar-cyan transition hover:bg-white/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent ${
+                  isMobile ? 'h-8 w-8' : 'h-6 w-6'
+                }`}
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -271,6 +292,7 @@ export function NotamDetailsCard({
           onCopyJson={handleCopyJson}
           onDownloadGeoJson={handleDownloadGeoJson}
           hasGeometry={hasGeometry}
+          preferredSide={isMobile ? 'top' : 'bottom'}
         />
       </footer>
     </aside>
