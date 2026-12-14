@@ -50,6 +50,12 @@
   --hud-glass-bg: rgba(15, 20, 29, 0.9);
   --hud-glass-border: rgba(255, 255, 255, 0.14);
   --hud-glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  --mobile-top-offset: max(12px, env(safe-area-inset-top));
+  --mobile-bottom-offset: max(12px, env(safe-area-inset-bottom));
+  --mobile-bottom-bar-height: 64px;
+  --mobile-sheet-bottom: calc(
+    var(--mobile-bottom-offset) + var(--mobile-bottom-bar-height) + 8px
+  );
 }
 
 [data-map-theme="day"] {
@@ -187,4 +193,12 @@ input[type="number"] {
   font-size: 0.78rem;
   color: var(--text-muted);
   font-style: italic;
+}
+
+/* Mobile (< 768px): keep MapLibre controls clear of the Bottom Command Bar */
+@media (max-width: 767px) {
+  [data-hud-mode="active"] .maplibregl-ctrl-bottom-right,
+  [data-hud-mode="active"] .maplibregl-ctrl-bottom-left {
+    bottom: var(--mobile-sheet-bottom);
+  }
 }

@@ -7,6 +7,7 @@ interface ExportSplitButtonProps {
   onCopyJson: () => void;
   onDownloadGeoJson: () => void;
   hasGeometry: boolean;
+  preferredSide?: 'top' | 'bottom';
 }
 
 export function ExportSplitButton({
@@ -15,6 +16,7 @@ export function ExportSplitButton({
   onCopyJson,
   onDownloadGeoJson,
   hasGeometry,
+  preferredSide = 'bottom',
 }: ExportSplitButtonProps) {
   return (
     <div className="inline-flex items-stretch overflow-hidden rounded-xl bg-radar-cyan text-ink-on-accent shadow-[0_6px_18px_rgba(0,190,240,0.22)]">
@@ -47,6 +49,7 @@ export function ExportSplitButton({
 
         <DropdownMenu.Portal>
           <DropdownMenu.Content
+            side={preferredSide}
             align="end"
             sideOffset={6}
             collisionPadding={12}

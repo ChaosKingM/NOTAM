@@ -12,6 +12,11 @@ import {
   hasActiveNotamFilters,
   INITIAL_FILTER_STATE,
 } from '../src/frontend/src/services/notam-filter';
+import {
+  getInitialHudTool,
+  isMobileViewportWidth,
+  MOBILE_BREAKPOINT_PX,
+} from '../src/frontend/src/hooks/useIsMobile';
 
 describe('HUD Command Rail, Drawer & Zen Mode state logic', () => {
   it('toggles an active tool off when clicked again and switches cleanly between tools', () => {
@@ -71,5 +76,16 @@ describe('HUD Command Rail, Drawer & Zen Mode state logic', () => {
     expect(hasActiveNotamFilters({ ...INITIAL_FILTER_STATE, datum: 'AGL' })).toBe(true);
     expect(hasActiveNotamFilters({ ...INITIAL_FILTER_STATE, min: '500' })).toBe(true);
     expect(hasActiveNotamFilters({ ...INITIAL_FILTER_STATE, dateStart: '260101' })).toBe(true);
+  });
+
+  it('switches to mobile layout below 768px and starts with collapsed bottom sheet on mobile', () => {
+    expect(MOBILE_BREAKPOINT_PX).toBe(768);
+    expect(isMobileViewportWidth(375)).toBe(true);
+    expect(isMobileViewportWidth(767)).toBe(true);
+    expect(isMobileViewportWidth(768)).toBe(false);
+    expect(isMobileViewportWidth(1440)).toBe(false);
+
+    expect(getInitialHudTool(390)).toBeNull();
+    expect(getInitialHudTool(768)).toBe('notam');
   });
 });
