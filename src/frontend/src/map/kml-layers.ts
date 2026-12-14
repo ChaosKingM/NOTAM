@@ -1,3 +1,4 @@
+import type { FeatureCollection, GeoJsonProperties, Geometry } from 'geojson';
 import {
   Popup,
   type ExpressionSpecification,
@@ -52,6 +53,75 @@ export function initKmlMapInteractions(): void {
   // Coordinated cleanly from map controller
 }
 
+const KML_INTERNAL_STYLE_PROPS = new Set([
+  'name',
+  'description',
+  'fill',
+  'fill-opacity',
+  'stroke',
+  'stroke-opacity',
+  'stroke-width',
+  'marker-color',
+  'styleUrl',
+  'styleHash',
+  'styleMapHash',
+  'icon',
+  'icon-scale',
+  'visibility',
+  'tessellate',
+  'extrude',
+  'altitudeMode',
+]);
+
+/**
+ * Extracts raw text/HTML from a KML `description` property.
+ * Handles both plain strings and `@tmcw/togeojson` v7 `{ "@type": "html", value: "..." }` objects.
+ */
+export function extractKmlDescriptionText(rawDescription: unknown): string {
+  if (typeof rawDescription === 'string') return rawDescription.trim();
+  if (
+    rawDescription &&
+    typeof rawDescription === 'object' &&
+    'value' in rawDescription &&
+    typeof (rawDescription as { value?: unknown }).value === 'string'
+  ) {
+    return ((rawDescription as { value: string }).value || '').trim();
+  }
+  return '';
+}
+
+/**
+ * Builds sanitized HTML for a KML feature popup body:
+ * prefers `<description>` and falls back to ExtendedData key-value rows (e.g. FAA Class Airspace).
+ */
+export function buildKmlPopupDescriptionHtml(props: Record<string, unknown>): string {
+  const descText = extractKmlDescriptionText(props.description);
+  if (descText) {
+    const safeDesc = sanitizeHtml(descText);
+    if (safeDesc) return `<div class="kml-popup-desc">${safeDesc}</div>`;
+  }
+
+  const metaEntries = Object.entries(props)
+    .filter(([key, val]) => {
+      if (KML_INTERNAL_STYLE_PROPS.has(key)) return false;
+      if (val === null || val === undefined || val === '') return false;
+      return typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean';
+    })
+    .slice(0, 14);
+
+  if (metaEntries.length === 0) {
+    return '<div class="kml-popup-empty">No description</div>';
+  }
+
+  const rows = metaEntries
+    .map(
+      ([key, val]) =>
+        `<div><span style="color:#9ba6b5">${escapeHtml(key)}:</span> ${escapeHtml(String(val))}</div>`
+    )
+    .join('');
+  return `<div class="kml-popup-desc">${rows}</div>`;
+}
+
 export function handleKmlMapClick(map: MapLibreMap, e: MapMouseEvent): boolean {
   const activeIds = getActiveKmlLayerIds(map);
   if (activeIds.length === 0) {
@@ -76,7 +146,7 @@ export function handleKmlMapClick(map: MapLibreMap, e: MapMouseEvent): boolean {
   const fileLabel = layerEntry?.fileName || '';
   const safeTitle = escapeHtml(title);
   const safeFile = escapeHtml(fileLabel);
-  const safeDesc = props.description ? sanitizeHtml(props.description) : '';
+  const bodyHtml = buildKmlPopupDescriptionHtml(props);
 
   const html = `
     <div class="kml-popup">
@@ -85,7 +155,7 @@ export function handleKmlMapClick(map: MapLibreMap, e: MapMouseEvent): boolean {
         <strong>${safeTitle}</strong>
       </div>
       ${safeFile && safeFile !== safeTitle ? `<div class="kml-popup-source">${safeFile}</div>` : ''}
-      ${safeDesc ? `<div class="kml-popup-desc">${safeDesc}</div>` : '<div class="kml-popup-empty">No description</div>'}
+      ${bodyHtml}
     </div>
   `;
 
@@ -100,6 +170,38 @@ export function handleKmlMapClick(map: MapLibreMap, e: MapMouseEvent): boolean {
     .addTo(map);
 
   return true;
+}
+
+/**
+ * Returns true when a KML layer intentionally styles different features with multiple
+ * distinct stroke, fill, or marker colors. Uniform single-color exports (like FAA
+ * ArcGIS KMLs that hardcode #ff0000 on every feature) return false so each stacked
+ * layer renders in its assigned rotating palette color matching the drawer swatch.
+ */
+export function hasMultiColorEmbeddedStyles(
+  geojson: FeatureCollection<Geometry, GeoJsonProperties>
+): boolean {
+  const uniqueStrokes = new Set<string>();
+  const uniqueFills = new Set<string>();
+  const uniqueMarkers = new Set<string>();
+
+  for (const feat of geojson.features) {
+    const props = (feat.properties || {}) as Record<string, unknown>;
+    if (typeof props.stroke === 'string' && props.stroke.trim()) {
+      uniqueStrokes.add(props.stroke.trim().toLowerCase());
+      if (uniqueStrokes.size >= 2) return true;
+    }
+    if (typeof props.fill === 'string' && props.fill.trim()) {
+      uniqueFills.add(props.fill.trim().toLowerCase());
+      if (uniqueFills.size >= 2) return true;
+    }
+    if (typeof props['marker-color'] === 'string' && props['marker-color'].trim()) {
+      uniqueMarkers.add(props['marker-color'].trim().toLowerCase());
+      if (uniqueMarkers.size >= 2) return true;
+    }
+  }
+
+  return false;
 }
 
 function attachEntryToMap(
@@ -123,25 +225,30 @@ function attachEntryToMap(
 
   const [fillLayerId, outlineLayerId, lineLayerId, pointLayerId] = entry.layerIds;
   const visibility = entry.visible ? 'visible' : 'none';
+  const preserveEmbeddedColors = hasMultiColorEmbeddedStyles(entry.geojson);
 
-  const fillColorExpr: ExpressionSpecification = [
-    'case',
-    ['all', ['has', 'fill'], ['!=', ['get', 'fill'], '']],
-    ['get', 'fill'],
-    entry.color,
-  ];
+  const fillColorExpr: string | ExpressionSpecification = preserveEmbeddedColors
+    ? [
+        'case',
+        ['all', ['has', 'fill'], ['!=', ['get', 'fill'], '']],
+        ['get', 'fill'],
+        entry.color,
+      ]
+    : entry.color;
   const fillOpacityExpr: ExpressionSpecification = [
     'case',
     ['has', 'fill-opacity'],
     ['to-number', ['get', 'fill-opacity'], 0.3],
     0.3,
   ];
-  const strokeColorExpr: ExpressionSpecification = [
-    'case',
-    ['all', ['has', 'stroke'], ['!=', ['get', 'stroke'], '']],
-    ['get', 'stroke'],
-    entry.color,
-  ];
+  const strokeColorExpr: string | ExpressionSpecification = preserveEmbeddedColors
+    ? [
+        'case',
+        ['all', ['has', 'stroke'], ['!=', ['get', 'stroke'], '']],
+        ['get', 'stroke'],
+        entry.color,
+      ]
+    : entry.color;
   const strokeOpacityExpr: ExpressionSpecification = [
     'case',
     ['has', 'stroke-opacity'],
@@ -160,14 +267,16 @@ function attachEntryToMap(
     ['to-number', ['get', 'stroke-width'], 3],
     3,
   ];
-  const pointColorExpr: ExpressionSpecification = [
-    'case',
-    ['all', ['has', 'marker-color'], ['!=', ['get', 'marker-color'], '']],
-    ['get', 'marker-color'],
-    ['all', ['has', 'stroke'], ['!=', ['get', 'stroke'], '']],
-    ['get', 'stroke'],
-    entry.color,
-  ];
+  const pointColorExpr: string | ExpressionSpecification = preserveEmbeddedColors
+    ? [
+        'case',
+        ['all', ['has', 'marker-color'], ['!=', ['get', 'marker-color'], '']],
+        ['get', 'marker-color'],
+        ['all', ['has', 'stroke'], ['!=', ['get', 'stroke'], '']],
+        ['get', 'stroke'],
+        entry.color,
+      ]
+    : entry.color;
 
   map.addLayer({
     id: fillLayerId,

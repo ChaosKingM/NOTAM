@@ -25,9 +25,9 @@ const DROP_CONTENT_TAGS = new Set([
 function isSafeUrl(rawUrl: string): boolean {
   if (!rawUrl || typeof rawUrl !== 'string') return false;
   const trimmed = rawUrl.trim();
-  if (!trimmed) return false;
+  if (!trimmed || !/^(https?:|mailto:)/i.test(trimmed)) return false;
   try {
-    const parsed = new URL(trimmed, 'https://example.invalid');
+    const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:';
   } catch {
     return false;

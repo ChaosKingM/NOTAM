@@ -2,8 +2,8 @@ const path = require('path');
 const JSZip = require('jszip');
 const { DOMParser } = require('@xmldom/xmldom');
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB upload limit
-const MAX_UNCOMPRESSED_KML_BYTES = 25 * 1024 * 1024; // 25 MB zip-bomb guard
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB upload limit
+const MAX_UNCOMPRESSED_KML_BYTES = 75 * 1024 * 1024; // 75 MB zip-bomb guard
 
 const ALLOWED_EXTENSIONS = new Set(['.kml', '.kmz']);
 
@@ -22,12 +22,18 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 const UNSUPPORTED_TAGS = [
-  { tag: 'Model', label: '3D <Model>' },
-  { tag: 'GroundOverlay', label: '<GroundOverlay>' },
-  { tag: 'PhotoOverlay', label: '<PhotoOverlay>' },
-  { tag: 'ScreenOverlay', label: '<ScreenOverlay>' },
-  { tag: 'NetworkLink', label: '<NetworkLink>' }
+  { tag: 'Model', singular: '3D model', plural: '3D models' },
+  { tag: 'GroundOverlay', singular: 'image overlay', plural: 'image overlays' },
+  { tag: 'PhotoOverlay', singular: 'photo overlay', plural: 'photo overlays' },
+  { tag: 'ScreenOverlay', singular: 'screen legend/watermark', plural: 'screen legends/watermarks' },
+  { tag: 'NetworkLink', singular: 'external linked file', plural: 'external linked files' }
 ];
+
+function formatHumanList(items) {
+  if (items.length <= 1) return items[0] || '';
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+}
 
 class KmlParseError extends Error {
   constructor(message, statusCode = 400, code = 'KML_PARSE_ERROR', warnings = []) {
@@ -126,30 +132,69 @@ async function extractKmlFromKmz(buffer, fileName) {
     kmlEntries.find((e) => path.posix.basename(e.name).toLowerCase() === 'doc.kml') ||
     kmlEntries[0];
 
-  let kmlBuffer;
-  try {
-    kmlBuffer = await primaryEntry.async('nodebuffer');
-  } catch (err) {
+  // Fast pre-check against declared uncompressed size (still enforced while streaming below)
+  const declaredSize = primaryEntry?._data?.uncompressedSize;
+  if (typeof declaredSize === 'number' && declaredSize > MAX_UNCOMPRESSED_KML_BYTES) {
     throw new KmlParseError(
-      `Failed to decompress "${primaryEntry.name}" from KMZ archive "${fileName}".`,
-      422,
-      'KMZ_EXTRACT_ERROR'
+      `Uncompressed KML inside "${fileName}" exceeds the ${Math.round(MAX_UNCOMPRESSED_KML_BYTES / (1024 * 1024))} MB safety limit.`,
+      413,
+      'KML_TOO_LARGE'
     );
   }
+
+  // Stream decompression with strict byte counting so zip-bombs are aborted before OOM
+  const kmlBuffer = await new Promise((resolve, reject) => {
+    const chunks = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    const stream = primaryEntry.nodeStream('nodebuffer');
+
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      if (typeof stream.destroy === 'function') stream.destroy();
+      reject(err);
+    };
+
+    stream.on('data', (chunk) => {
+      if (settled) return;
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_UNCOMPRESSED_KML_BYTES) {
+        fail(
+          new KmlParseError(
+            `Uncompressed KML inside "${fileName}" exceeds the ${Math.round(MAX_UNCOMPRESSED_KML_BYTES / (1024 * 1024))} MB safety limit.`,
+            413,
+            'KML_TOO_LARGE'
+          )
+        );
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    stream.on('error', () => {
+      fail(
+        new KmlParseError(
+          `Failed to decompress "${primaryEntry.name}" from KMZ archive "${fileName}".`,
+          422,
+          'KMZ_EXTRACT_ERROR'
+        )
+      );
+    });
+
+    stream.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks, totalBytes));
+    });
+  });
 
   if (!kmlBuffer || kmlBuffer.length === 0) {
     throw new KmlParseError(
       `Extracted KML "${primaryEntry.name}" inside "${fileName}" is empty.`,
       422,
       'EMPTY_KML'
-    );
-  }
-
-  if (kmlBuffer.length > MAX_UNCOMPRESSED_KML_BYTES) {
-    throw new KmlParseError(
-      `Uncompressed KML inside "${fileName}" exceeds the ${Math.round(MAX_UNCOMPRESSED_KML_BYTES / (1024 * 1024))} MB safety limit.`,
-      413,
-      'KML_TOO_LARGE'
     );
   }
 
@@ -198,8 +243,22 @@ function extractGeometryPositions(geometry, out = []) {
   return out;
 }
 
+function flattenGeometry(geometry, out = [], depth = 0) {
+  if (!geometry || typeof geometry !== 'object' || depth > 16) return out;
+  if (geometry.type === 'GeometryCollection' && Array.isArray(geometry.geometries)) {
+    for (const subGeom of geometry.geometries) {
+      flattenGeometry(subGeom, out, depth + 1);
+    }
+    return out;
+  }
+  if (extractGeometryPositions(geometry).length > 0) {
+    out.push(geometry);
+  }
+  return out;
+}
+
 /**
- * Flattens GeometryCollections into individual simple features so MapLibre
+ * Recursively flattens GeometryCollections into individual simple features so MapLibre
  * ['geometry-type'] filters work predictably across Polygons, Lines, and Points.
  */
 function normalizeFeatures(features) {
@@ -208,26 +267,12 @@ function normalizeFeatures(features) {
   for (const feat of features) {
     if (!feat || !feat.geometry) continue;
 
-    if (feat.geometry.type === 'GeometryCollection' && Array.isArray(feat.geometry.geometries)) {
-      for (const subGeom of feat.geometry.geometries) {
-        const positions = extractGeometryPositions(subGeom);
-        if (positions.length > 0) {
-          normalized.push({
-            type: 'Feature',
-            properties: { ...(feat.properties || {}) },
-            geometry: subGeom
-          });
-        }
-      }
-      continue;
-    }
-
-    const positions = extractGeometryPositions(feat.geometry);
-    if (positions.length > 0) {
+    const simpleGeometries = flattenGeometry(feat.geometry);
+    for (const geom of simpleGeometries) {
       normalized.push({
         type: 'Feature',
         properties: { ...(feat.properties || {}) },
-        geometry: feat.geometry
+        geometry: geom
       });
     }
   }
@@ -260,15 +305,13 @@ function computeBbox(features) {
  * Also removes <Model> nodes from the DOM prior to conversion so togeojson never chokes on them.
  */
 function inspectAndStripUnsupportedNodes(doc) {
-  const warnings = [];
+  const skippedParts = [];
 
-  for (const { tag, label } of UNSUPPORTED_TAGS) {
+  for (const { tag, singular, plural } of UNSUPPORTED_TAGS) {
     const nodes = doc.getElementsByTagName(tag);
     if (nodes && nodes.length > 0) {
       const count = nodes.length;
-      warnings.push(
-        `Ignored ${count} unsupported ${label} element${count > 1 ? 's' : ''} (2D map viewer).`
-      );
+      skippedParts.push(`${count} ${count === 1 ? singular : plural}`);
       if (tag === 'Model') {
         const snapshot = Array.from(nodes);
         for (const node of snapshot) {
@@ -280,7 +323,10 @@ function inspectAndStripUnsupportedNodes(doc) {
     }
   }
 
-  return warnings;
+  if (skippedParts.length === 0) return [];
+  return [
+    `Skipped ${formatHumanList(skippedParts)} (2D map only displays shapes, routes, and points).`
+  ];
 }
 
 /**

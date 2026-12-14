@@ -131,7 +131,7 @@ test('skips 3D <Model> nodes with non-blocking warning when 2D geometries exist'
     assert.equal(res.featureCount, 1);
     assert.equal(res.geojson.features[0].geometry.type, 'Point');
     assert.equal(res.warnings.length, 1);
-    assert.match(res.warnings[0], /3D <Model>/);
+    assert.match(res.warnings[0], /3D model/i);
 });
 
 test('rejects invalid, empty, corrupt, XXE, and geometry-less files defensively', async () => {
@@ -183,6 +183,26 @@ test('rejects invalid, empty, corrupt, XXE, and geometry-less files defensively'
                 buffer: Buffer.from(KML_ONLY_3D_MODEL)
             }),
         (err) => err instanceof KmlParseError && err.code === 'NO_VALID_GEOMETRIES' && err.statusCode === 422
+    );
+
+    // Streaming zip-bomb guard: small compressed KMZ whose uncompressed content exceeds 75 MB
+    const zipBomb = new JSZip();
+    const oversizedPadding = ' '.repeat(76 * 1024 * 1024);
+    zipBomb.file('doc.kml', `<kml>${oversizedPadding}</kml>`);
+    const zipBombBuf = await zipBomb.generateAsync({
+        type: 'nodebuffer',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 9 }
+    });
+    assert.ok(zipBombBuf.length < 1024 * 1024, 'Compressed test archive should remain tiny');
+    await assert.rejects(
+        () =>
+            parseKmlOrKmzFile({
+                originalname: 'bomb.kmz',
+                mimetype: 'application/vnd.google-earth.kmz',
+                buffer: zipBombBuf
+            }),
+        (err) => err instanceof KmlParseError && err.code === 'KML_TOO_LARGE' && err.statusCode === 413
     );
 });
 
