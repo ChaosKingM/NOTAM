@@ -33,6 +33,8 @@ export function App() {
     clearNotamSelection,
     stepSelectedStack,
     uploadKmlFiles,
+    toggleKmlVisibility,
+    focusKml,
     removeKml,
     clearKml,
     toggleMapStyle,
@@ -113,6 +115,8 @@ export function App() {
                   layers={kmlLayers}
                   status={kmlStatus}
                   onUpload={uploadKmlFiles}
+                  onToggleVisibility={toggleKmlVisibility}
+                  onFocusLayer={focusKml}
                   onRemove={removeKml}
                   onClearAll={clearKml}
                 />

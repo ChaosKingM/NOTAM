@@ -1,14 +1,23 @@
 import type { Feature, GeoJsonProperties, Geometry } from 'geojson';
 import type { BBox, KmlParseErrorItem, KmlParsedResult, KmlParseResponse } from '../types/kml';
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+export const MAX_KML_FILE_SIZE_BYTES = 50 * 1024 * 1024;
+const MAX_UNCOMPRESSED_KML_BYTES = 75 * 1024 * 1024;
+const MAX_FILE_SIZE_MB = Math.round(MAX_KML_FILE_SIZE_BYTES / (1024 * 1024));
+const MAX_UNCOMPRESSED_MB = Math.round(MAX_UNCOMPRESSED_KML_BYTES / (1024 * 1024));
 const UNSUPPORTED_TAGS = [
-  { tag: 'Model', label: '3D <Model>' },
-  { tag: 'GroundOverlay', label: '<GroundOverlay>' },
-  { tag: 'PhotoOverlay', label: '<PhotoOverlay>' },
-  { tag: 'ScreenOverlay', label: '<ScreenOverlay>' },
-  { tag: 'NetworkLink', label: '<NetworkLink>' },
+  { tag: 'Model', singular: '3D model', plural: '3D models' },
+  { tag: 'GroundOverlay', singular: 'image overlay', plural: 'image overlays' },
+  { tag: 'PhotoOverlay', singular: 'photo overlay', plural: 'photo overlays' },
+  { tag: 'ScreenOverlay', singular: 'screen legend/watermark', plural: 'screen legends/watermarks' },
+  { tag: 'NetworkLink', singular: 'external linked file', plural: 'external linked files' },
 ] as const;
+
+function formatHumanList(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] || '';
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+}
 
 /**
  * Uploads KML/KMZ files to the Node.js backend parser (`POST /api/kml/parse`).
@@ -21,8 +30,30 @@ export async function parseKmlFiles(files: FileList | readonly File[]): Promise<
     return { results: [], errors: [], mode: 'server' };
   }
 
+  // Pre-validate size locally so oversized files (e.g. 400 MB nationwide datasets) fail immediately
+  const validFiles: File[] = [];
+  const preErrors: KmlParseErrorItem[] = [];
+
+  for (const file of fileList) {
+    if (file.size > MAX_KML_FILE_SIZE_BYTES) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      preErrors.push({
+        fileName: file.name || 'unknown',
+        error: `File "${file.name}" (${sizeMb} MB) exceeds the ${MAX_FILE_SIZE_MB} MB size limit.`,
+        code: 'FILE_TOO_LARGE',
+        statusCode: 413,
+      });
+    } else {
+      validFiles.push(file);
+    }
+  }
+
+  if (validFiles.length === 0) {
+    return { results: [], errors: preErrors, mode: 'server' };
+  }
+
   const formData = new FormData();
-  fileList.forEach((file) => formData.append('files', file, file.name));
+  validFiles.forEach((file) => formData.append('files', file, file.name));
 
   try {
     const response = await fetch('/api/kml/parse', {
@@ -34,11 +65,13 @@ export async function parseKmlFiles(files: FileList | readonly File[]): Promise<
     const isJson = contentType.includes('application/json');
 
     if ((response.status === 404 || response.status === 405) && !isJson) {
-      return await parseKmlFilesClientFallback(fileList);
+      const fb = await parseKmlFilesClientFallback(validFiles);
+      return { ...fb, errors: [...preErrors, ...fb.errors] };
     }
 
     if (!isJson) {
-      return await parseKmlFilesClientFallback(fileList);
+      const fb = await parseKmlFilesClientFallback(validFiles);
+      return { ...fb, errors: [...preErrors, ...fb.errors] };
     }
 
     const payload = (await response.json()) as {
@@ -47,15 +80,16 @@ export async function parseKmlFiles(files: FileList | readonly File[]): Promise<
       error?: string;
     };
     const results = Array.isArray(payload.results) ? payload.results : [];
-    const errors = Array.isArray(payload.errors) ? payload.errors : [];
+    const errors = [...preErrors, ...(Array.isArray(payload.errors) ? payload.errors : [])];
 
-    if (!response.ok && errors.length === 0 && payload.error) {
-      errors.push({ fileName: fileList[0]?.name || 'upload', error: payload.error });
+    if (!response.ok && errors.length === preErrors.length && payload.error) {
+      errors.push({ fileName: validFiles[0]?.name || 'upload', error: payload.error });
     }
 
     return { results, errors, mode: 'server' };
   } catch {
-    return await parseKmlFilesClientFallback(fileList);
+    const fb = await parseKmlFilesClientFallback(validFiles);
+    return { ...fb, errors: [...preErrors, ...fb.errors] };
   }
 }
 
@@ -93,29 +127,35 @@ function extractGeometryPositions(
   return out;
 }
 
+function flattenGeometry(
+  geometry: Geometry | null | undefined,
+  out: Geometry[] = [],
+  depth = 0
+): Geometry[] {
+  if (!geometry || typeof geometry !== 'object' || depth > 16) return out;
+  if (geometry.type === 'GeometryCollection' && Array.isArray(geometry.geometries)) {
+    for (const subGeom of geometry.geometries) {
+      flattenGeometry(subGeom, out, depth + 1);
+    }
+    return out;
+  }
+  if (extractGeometryPositions(geometry).length > 0) {
+    out.push(geometry);
+  }
+  return out;
+}
+
 function normalizeFeatures(
   features: readonly Feature<Geometry | null, GeoJsonProperties>[]
 ): Feature<Geometry, GeoJsonProperties>[] {
   const out: Feature<Geometry, GeoJsonProperties>[] = [];
   for (const feat of features) {
     if (!feat || !feat.geometry) continue;
-    if (feat.geometry.type === 'GeometryCollection' && Array.isArray(feat.geometry.geometries)) {
-      for (const subGeom of feat.geometry.geometries) {
-        if (extractGeometryPositions(subGeom).length > 0) {
-          out.push({
-            type: 'Feature',
-            properties: { ...(feat.properties || {}) },
-            geometry: subGeom,
-          });
-        }
-      }
-      continue;
-    }
-    if (extractGeometryPositions(feat.geometry).length > 0) {
+    for (const geom of flattenGeometry(feat.geometry)) {
       out.push({
         type: 'Feature',
         properties: { ...(feat.properties || {}) },
-        geometry: feat.geometry,
+        geometry: geom,
       });
     }
   }
@@ -182,8 +222,11 @@ async function parseKmlFilesClientFallback(fileList: File[]): Promise<KmlParseRe
       errors.push({ fileName, error: `File "${fileName}" is empty.` });
       continue;
     }
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      errors.push({ fileName, error: `File "${fileName}" exceeds the 10 MB size limit.` });
+    if (file.size > MAX_KML_FILE_SIZE_BYTES) {
+      errors.push({
+        fileName,
+        error: `File "${fileName}" exceeds the ${MAX_FILE_SIZE_MB} MB size limit.`,
+      });
       continue;
     }
 
@@ -205,7 +248,76 @@ async function parseKmlFilesClientFallback(fileList: File[]): Promise<KmlParseRe
           kmlEntries.find((e) => e.name.toLowerCase() === 'doc.kml') ||
           kmlEntries.find((e) => (e.name.split('/').pop() || '').toLowerCase() === 'doc.kml') ||
           kmlEntries[0];
-        kmlText = await primary.async('string');
+
+        // Fast pre-check on ZIP header uncompressed size + streaming byte guard against zip-bombs
+        type StreamableZipEntry = typeof primary & {
+          _data?: { uncompressedSize?: number };
+          internalStream?: (type: 'uint8array') => {
+            on: (event: 'data' | 'error' | 'end', cb: (...args: unknown[]) => void) => unknown;
+            pause: () => unknown;
+            resume: () => unknown;
+          };
+        };
+        const streamable = primary as StreamableZipEntry;
+        const declaredSize = streamable._data?.uncompressedSize;
+        if (typeof declaredSize === 'number' && declaredSize > MAX_UNCOMPRESSED_KML_BYTES) {
+          throw new Error(
+            `Uncompressed KML inside "${fileName}" exceeds the ${MAX_UNCOMPRESSED_MB} MB safety limit.`
+          );
+        }
+
+        let decompressedBytes: Uint8Array;
+        if (typeof streamable.internalStream === 'function') {
+          decompressedBytes = await new Promise<Uint8Array>((resolve, reject) => {
+            const chunks: Uint8Array[] = [];
+            let totalBytes = 0;
+            let settled = false;
+
+            const stream = streamable.internalStream!('uint8array');
+            stream.on('data', (rawChunk: unknown) => {
+              if (settled) return;
+              const chunk = rawChunk as Uint8Array;
+              totalBytes += chunk.byteLength;
+              if (totalBytes > MAX_UNCOMPRESSED_KML_BYTES) {
+                settled = true;
+                stream.pause();
+                reject(
+                  new Error(
+                    `Uncompressed KML inside "${fileName}" exceeds the ${MAX_UNCOMPRESSED_MB} MB safety limit.`
+                  )
+                );
+                return;
+              }
+              chunks.push(chunk);
+            });
+            stream.on('error', () => {
+              if (settled) return;
+              settled = true;
+              reject(new Error(`Failed to decompress "${primary.name}" from "${fileName}".`));
+            });
+            stream.on('end', () => {
+              if (settled) return;
+              settled = true;
+              const merged = new Uint8Array(totalBytes);
+              let offset = 0;
+              for (const chunk of chunks) {
+                merged.set(chunk, offset);
+                offset += chunk.byteLength;
+              }
+              resolve(merged);
+            });
+            stream.resume();
+          });
+        } else {
+          decompressedBytes = await primary.async('uint8array');
+          if (decompressedBytes.byteLength > MAX_UNCOMPRESSED_KML_BYTES) {
+            throw new Error(
+              `Uncompressed KML inside "${fileName}" exceeds the ${MAX_UNCOMPRESSED_MB} MB safety limit.`
+            );
+          }
+        }
+
+        kmlText = new TextDecoder('utf-8').decode(decompressedBytes);
       } else {
         kmlText = await file.text();
       }
@@ -225,18 +337,23 @@ async function parseKmlFilesClientFallback(fileList: File[]): Promise<KmlParseRe
         throw new Error(`File "${fileName}" is not a valid KML document.`);
       }
 
-      const warnings: string[] = [];
-      for (const { tag, label } of UNSUPPORTED_TAGS) {
+      const skippedParts: string[] = [];
+      for (const { tag, singular, plural } of UNSUPPORTED_TAGS) {
         const nodes = doc.getElementsByTagName(tag);
         if (nodes.length > 0) {
-          warnings.push(
-            `Ignored ${nodes.length} unsupported ${label} element${nodes.length > 1 ? 's' : ''} (2D map viewer).`
-          );
+          const count = nodes.length;
+          skippedParts.push(`${count} ${count === 1 ? singular : plural}`);
           if (tag === 'Model') {
             Array.from(nodes).forEach((n) => n.parentNode && n.parentNode.removeChild(n));
           }
         }
       }
+      const warnings =
+        skippedParts.length > 0
+          ? [
+              `Skipped ${formatHumanList(skippedParts)} (2D map only displays shapes, routes, and points).`,
+            ]
+          : [];
 
       const rawGeoJson = kmlToGeoJson(doc);
       const features = normalizeFeatures(

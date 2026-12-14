@@ -91,7 +91,7 @@ export function CommandRail({
         className="hud-glass fixed bottom-4 left-4 top-4 z-20 flex w-[58px] flex-col items-center rounded-2xl py-3 select-none"
       >
         {/* Brand Mark */}
-        <RailTooltip content="SKYJOS — Glass Cockpit NOTAM Visualizer">
+        <RailTooltip content="SKYJOS — NOTAM Visualizer">
           <div className="mb-2 flex flex-col items-center gap-0.5">
             <img
               src="assets/logo-radar-wing.svg"

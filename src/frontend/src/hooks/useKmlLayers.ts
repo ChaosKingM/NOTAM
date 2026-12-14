@@ -6,8 +6,10 @@ import { getMapTheme } from '../map/map-theme';
 import {
   addKmlLayers,
   clearAllKmlLayers,
+  focusKmlLayer,
   getKmlLayers,
   removeKmlLayer,
+  toggleKmlLayerVisibility,
 } from '../map/kml-layers';
 
 export type KmlStatusTone = 'info' | 'warning' | 'error';
@@ -16,6 +18,8 @@ export interface KmlStatusState {
   message: string;
   tone: KmlStatusTone;
 }
+
+const LARGE_FILE_NOTICE_BYTES = 15 * 1024 * 1024;
 
 export function useKmlLayers(
   mapRef: RefObject<MapLibreMap | null>,
@@ -29,8 +33,14 @@ export function useKmlLayers(
     async (files: File[]) => {
       if (files.length === 0) return;
 
+      const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+      const isLargeUpload = totalBytes >= LARGE_FILE_NOTICE_BYTES;
+      const sizeMb = (totalBytes / (1024 * 1024)).toFixed(1);
+
       setKmlStatus({
-        message: `Loading ${files.length} file${files.length > 1 ? 's' : ''}…`,
+        message: isLargeUpload
+          ? `Loading large file${files.length > 1 ? 's' : ''} (${sizeMb} MB) — parsing may take a few seconds…`
+          : `Loading ${files.length} file${files.length > 1 ? 's' : ''}…`,
         tone: 'info',
       });
 
@@ -49,20 +59,34 @@ export function useKmlLayers(
         }
       }
 
-      const warningMessages = results
-        .filter((r) => Array.isArray(r.warnings) && r.warnings.length > 0)
-        .map((r) => `${r.fileName}: ${r.warnings.join(' ')}`);
       const errorMessages = errors.map((e) => `${e.fileName}: ${e.error}`);
 
       if (errorMessages.length > 0) {
         setKmlStatus({ message: errorMessages.join(' | '), tone: 'error' });
-      } else if (warningMessages.length > 0) {
-        setKmlStatus({ message: warningMessages.join(' | '), tone: 'warning' });
       } else {
         setKmlStatus(null);
       }
     },
     [isSatelliteRef, isStyleReadyRef, mapRef]
+  );
+
+  const toggleKmlVisibility = useCallback(
+    (id: string) => {
+      const map = mapRef.current;
+      if (!map) return;
+      toggleKmlLayerVisibility(map, id);
+      setKmlLayers(getKmlLayers());
+    },
+    [mapRef]
+  );
+
+  const focusKml = useCallback(
+    (id: string) => {
+      const map = mapRef.current;
+      if (!map) return;
+      focusKmlLayer(map, id);
+    },
+    [mapRef]
   );
 
   const removeKml = useCallback(
@@ -85,5 +109,13 @@ export function useKmlLayers(
     setKmlStatus(null);
   }, [mapRef]);
 
-  return { kmlLayers, kmlStatus, uploadKmlFiles, removeKml, clearKml };
+  return {
+    kmlLayers,
+    kmlStatus,
+    uploadKmlFiles,
+    toggleKmlVisibility,
+    focusKml,
+    removeKml,
+    clearKml,
+  };
 }

@@ -26,7 +26,8 @@ if (fs.existsSync(envPath)) {
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
-const MAX_UPLOAD_FILES = 20;
+const MAX_UPLOAD_FILES = 10;
+const MAX_TOTAL_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB aggregate multipart cap
 
 // Basic security headers
 app.use((req, res, next) => {
@@ -55,8 +56,23 @@ app.get('/js/config.js', (req, res) => {
   );
 });
 
+// Guard against aggregate multi-file memory amplification before multer buffers the request
+function enforceTotalUploadLimit(req, res, next) {
+  const rawLength = req.headers['content-length'];
+  const contentLength = rawLength ? Number(rawLength) : 0;
+  if (Number.isFinite(contentLength) && contentLength > MAX_TOTAL_UPLOAD_BYTES) {
+    return res.status(413).json({
+      error: `Total upload size exceeds the ${Math.round(MAX_TOTAL_UPLOAD_BYTES / (1024 * 1024))} MB request limit.`,
+      code: 'TOTAL_UPLOAD_TOO_LARGE',
+      results: [],
+      errors: []
+    });
+  }
+  return next();
+}
+
 // Parse one or more .kml / .kmz files in memory into GeoJSON FeatureCollections
-app.post('/api/kml/parse', upload.array('files', MAX_UPLOAD_FILES), async (req, res) => {
+app.post('/api/kml/parse', enforceTotalUploadLimit, upload.array('files', MAX_UPLOAD_FILES), async (req, res) => {
   const files = Array.isArray(req.files) ? req.files : [];
 
   if (files.length === 0) {
