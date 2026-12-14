@@ -5,8 +5,15 @@
   "main": "src/backend/server.js",
   "scripts": {
     "start": "node ./src/backend/server.js",
-    "test": "node --test tests/*.test.mjs",
-    "dev": "nodemon ./src/backend/server.js"
+    "dev": "concurrently -n api,web -c cyan,green \"nodemon ./src/backend/server.js\" \"vite\"",
+    "dev:api": "nodemon ./src/backend/server.js",
+    "dev:web": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:backend": "node --test tests/kml-parser.test.mjs",
+    "test:frontend": "vitest run",
+    "test": "npm run test:backend && npm run test:frontend"
   },
   "repository": {
     "type": "git",
@@ -21,13 +28,30 @@
   },
   "homepage": "https://github.com/ChaosKingM/NOTAM#readme",
   "dependencies": {
+    "@radix-ui/react-dropdown-menu": "^2.2.4",
+    "@radix-ui/react-tooltip": "^1.4.4",
     "@tmcw/togeojson": "^7.1.4",
     "@xmldom/xmldom": "^0.9.12",
     "express": "^5.1.0",
     "jszip": "^3.10.2",
-    "multer": "^2.5.0"
+    "lucide-react": "^1.91.0",
+    "maplibre-gl": "^6.22.0",
+    "multer": "^2.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.11"
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "nodemon": "^3.1.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

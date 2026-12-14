@@ -54,22 +54,20 @@ jobs:
             node --check "$file"
           done < <(find src/backend -type f -name '*.js' -print0)
 
-      - name: Check frontend syntax (ES Modules)
-        shell: bash
-        run: |
-          while IFS= read -r -d '' file; do
-            echo "Checking $file"
-            node --input-type=module --check < "$file"
-          done < <(find src/frontend/js -type f -name '*.js' -print0)
-
-      - name: Verify required static frontend files
-        run: |
-          for path in src/frontend/index.html src/frontend/css/style.css src/frontend/js/map/map.js; do
-            if [ ! -f "$path" ]; then
-              echo "Missing required file: $path"
-              exit 1
-            fi
-          done
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
 
       - name: Run automated unit & integration tests
         run: npm test
+
+      - name: Build production frontend bundle
+        run: npm run build
+
+      - name: Verify built production assets
+        run: |
+          for path in dist/index.html dist/assets/favicon.svg dist/assets/logo-radar-wing.svg; do
+            if [ ! -f "$path" ]; then
+              echo "Missing required build output: $path"
+              exit 1
+            fi
+          done

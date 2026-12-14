@@ -14,7 +14,7 @@
 |---|---|---|---|
 | [#15](https://github.com/ChaosKingM/NOTAM/issues/15) | `[Docs]: Create docs/ structure with Visual Direction, ADRs, and Moodboard` | Documentation | Completed (ready for PR) |
 | [#16](https://github.com/ChaosKingM/NOTAM/issues/16) | `[Design]: Select final SKYJOS logo mark and add SVG favicon` | Design / UI | Completed (`Radar Wing` SVG + favicon) |
-| [#17](https://github.com/ChaosKingM/NOTAM/issues/17) | `[Setup]: Migrate frontend build to React + Vite + Tailwind + TS (incremental)` | Tooling / CI | Planned |
+| [#17](https://github.com/ChaosKingM/NOTAM/issues/17) | `[Setup]: Migrate frontend to React + Vite + Tailwind + full TypeScript` | Tooling / CI | Completed (ready for PR) |
 | [#18](https://github.com/ChaosKingM/NOTAM/issues/18) | `[Feature]: Mount MapLibre GL viewport in React & tune Day/Night contrast` | Map | Planned |
 | [#19](https://github.com/ChaosKingM/NOTAM/issues/19) | `[Feature]: Build Left Command Rail (58px), Drawer shell & Zen Mode (H)` | UI | Planned |
 | [#20](https://github.com/ChaosKingM/NOTAM/issues/20) | `[Feature]: Add KML/KMZ per-layer visibility toggle & Fit-to-Bounds zoom` | Map / UI | Planned |

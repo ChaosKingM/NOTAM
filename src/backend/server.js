@@ -109,7 +109,11 @@ app.post('/api/kml/parse', upload.array('files', MAX_UPLOAD_FILES), async (req, 
   return res.status(200).json({ results, errors });
 });
 
-app.use(express.static(path.join(__dirname, '../frontend')));
+const distDir = path.join(__dirname, '../../dist');
+const frontendFallbackDir = path.join(__dirname, '../frontend');
+const staticDir = fs.existsSync(path.join(distDir, 'index.html')) ? distDir : frontendFallbackDir;
+
+app.use(express.static(staticDir));
 
 // Centralized error handling middleware (Multer limits & unexpected errors)
 app.use((err, req, res, next) => {

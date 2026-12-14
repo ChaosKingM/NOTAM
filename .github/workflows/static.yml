@@ -1,28 +1,21 @@
-# Simple workflow for deploying static content to GitHub Pages
+# Workflow for building and deploying the Vite/React/TypeScript app to GitHub Pages
 name: Deploy static content to Pages
 
 on:
-  # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
-
-  # Run flow manually
   workflow_dispatch:
 
-# Sets permissions
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Allow only one concurrent deployment. 
-# However, do NOT cancel in-progress
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
   deploy:
     environment:
       name: github-pages
@@ -31,21 +24,40 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Generate frontend config
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Cache npm dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json', '**/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
         env:
-          MAPTILER_API_KEY: ${{ secrets.MAPTILER_API_KEY }}
+          VITE_MAPTILER_API_KEY: ${{ secrets.MAPTILER_API_KEY }}
         run: |
-          if [ -z "$MAPTILER_API_KEY" ]; then
+          if [ -z "$VITE_MAPTILER_API_KEY" ]; then
             echo "::warning::MAPTILER_API_KEY secret is not set; map tiles will not load."
           fi
-          node -e "const fs = require('fs'); fs.writeFileSync('src/frontend/js/config.js', 'export const MAPTILER_API_KEY = ' + JSON.stringify((process.env.MAPTILER_API_KEY || '').trim()) + ';\n');"
+          npm run build
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          # Upload the frontend directory
-          path: './src/frontend'
+          path: './dist'
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

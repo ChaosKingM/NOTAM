@@ -1,6 +1,6 @@
-# ADR 001 — Migrate Frontend to React + Vite + Tailwind + Incremental TypeScript
+# ADR 001 — Migrate Frontend to React + Vite + Tailwind + Full TypeScript
 
-- **Status:** Accepted
+- **Status:** Accepted (Updated to Full TypeScript)
 - **Date:** 2026-12-13
 - **Related Issue:** [#17](https://github.com/ChaosKingM/NOTAM/issues/17)
 
@@ -15,18 +15,20 @@ SKYJOS originally shipped as a lightweight Vanilla JS (ES Modules) + single `sty
 Managing these interactions imperatively via `document.getElementById` and `innerHTML` in `ui-controller.js` increases bug surface and slows down visual iteration.
 
 ## Decision
-Adopt **React + Vite + Tailwind CSS + TypeScript (incremental with `allowJs: true`)**, paired with **Lucide Icons** (consistent outlined SVGs) and **Radix UI** primitives (accessible dropdowns & tooltips).
+Perform a **full frontend migration to React + Vite + Tailwind CSS v4 + strict TypeScript (`strict: true`)**, paired with **Lucide Icons** (consistent outlined SVGs), **Radix UI** primitives (accessible dropdowns & tooltips), and **Vitest** for TypeScript unit tests.
 
-### Key Implementation Constraints
-1. **Incremental TypeScript (`allowJs: true`):** Keep battle-tested pure JS modules (`notam-parser.js`, `geo-utils.js`, `sanitize.js`) and their existing `node --test` unit test suite intact from Day 1. Write new React HUD components and shared domain interfaces (`NotamItem`, `KmlLayerEntry`, `AirspaceFilter`, `ExportFormat`) in TypeScript (`.ts`/`.tsx`).
-2. **Isolated MapLibre GL Canvas:** Mount MapLibre GL inside a dedicated `MapViewport` component so WebGL rendering never re-mounts during React HUD state updates.
-3. **Static GitHub Pages Compatibility:** `vite build` produces static assets deployed via `.github/workflows/static.yml`, while `src/backend/server.js` continues providing local development and the `/api/kml/parse` endpoint.
+### Key Implementation Constraints & Decisions Made
+1. **End-to-End Frontend Type Safety:** Migrate all frontend modules (`notam-parser.ts`, `geo-utils.ts`, `sanitize.ts`, `kml-client.ts`, `map-layers.ts`, `map-markers.ts`, `kml-layers.ts`) to strict TypeScript with explicit domain interfaces (`types/notam.ts`, `types/kml.ts`). Keep the Express backend (`src/backend/`) CommonJS service & its `node --test` integration tests intact.
+2. **Modular Frontend Architecture (`src/frontend/src/`):** Split responsibilities strictly across `components/` (presentational UI), `hooks/` (`useSkyjosMap`, `useKmlLayers`), `services/` (`notam-filter`, `export-service`), `map/` (`map-layers`, `map-markers`, `kml-layers`, `notam-renderer`, `notam-popup`), `parser/`, `utils/`, `config/`, and `types/` — keeping `App.tsx` as a thin orchestrator.
+3. **MapLibre GL v6 Explicit Web Worker Registration:** MapLibre GL v6 spawns `maplibre-gl-worker.mjs` dynamically, which Vite/Rolldown cannot auto-detect. Register `maplibre-gl/dist/maplibre-gl-worker.mjs?url` explicitly via `setWorkerUrl(...)` in `src/frontend/src/main.tsx` before mounting React so vector tiles decode reliably in both Vite dev (`:5173`) and GitHub Pages builds.
+4. **Local Lazy Chunks for KML Fallback:** Replace external `esm.sh` CDN imports in `kml-client.ts` with Vite dynamic imports of bundled `@tmcw/togeojson` and `jszip` chunks so the static GitHub Pages fallback works without third-party CDN dependencies.
+5. **ESM Config Files (`.mts`) + Static GitHub Pages Compatibility:** Use `vite.config.mts` and `vitest.config.mts` so Vite 8 loads ESM configs cleanly while root `package.json` stays `"type": "commonjs"` for Express. `vite build` outputs `dist/` for `.github/workflows/static.yml`, while `src/backend/server.js` serves `dist/` in production and pairs with Vite's dev proxy for `/api/kml/parse`.
 
 ## Alternatives Considered
 - **Stay on Vanilla JS:** Lowest build complexity, but high maintenance cost for accessible dropdowns, tooltips, mobile Bottom Sheets, and synchronized state.
-- **Full TypeScript rewrite upfront:** Higher upfront risk and unnecessary churn on already-tested parser and geospatial utilities.
+- **Incremental TypeScript (`allowJs: true`):** Faster first step, but leaves untyped boundaries between the NOTAM parser, geospatial utilities, MapLibre layers, and React UI. Full migration upfront keeps the entire frontend uniformly typed while the codebase is still compact.
 - **Vue 3 / Svelte 5:** Strong lightweight alternatives, but React + Tailwind + Radix provides the broadest component ecosystem and fastest UI iteration for aviation HUD interfaces.
 
 ## Consequences
-- **Positive:** Cleaner component boundaries, compile-time safety for HUD props/state, consistent design tokens via Tailwind, accessible keyboard/focus behavior out of the box, zero disruption to existing parser tests.
-- **Trade-off:** Introduces a lightweight frontend build step (`vite build`) in local dev and CI/GitHub Pages workflows.
+- **Positive:** Uniform end-to-end type safety across parser, geospatial utilities, map layers, and React UI; consistent design tokens via Tailwind v4; accessible keyboard/focus behavior out of the box; all unit & backend integration tests verified via `npm test`.
+- **Trade-off:** Introduces a lightweight frontend build step (`vite build`) and TypeScript check (`tsc --noEmit`) in local dev and CI/GitHub Pages workflows.
