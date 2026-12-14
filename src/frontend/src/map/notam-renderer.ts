@@ -1,16 +1,14 @@
 import type { Feature, GeoJsonProperties, Geometry } from 'geojson';
-import type { LngLatLike, Map as MapLibreMap, Popup } from 'maplibre-gl';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { Coordinate, NotamItem } from '../types/notam';
 import {
   createCircleFeature,
   getCombinedNotamBounds,
-  getNotamAnchor,
   getNotamBounds,
 } from '../utils/geo-utils';
 import { DAY_MAP_THEME, type MapVisualTheme } from './map-theme';
 import { setupMapResources, updateMapSource } from './map-layers';
 import { addMarker, clearMarkers } from './map-markers';
-import { showNotamMapPopup } from './notam-popup';
 import { compareNotamSpecificity } from './notam-selection';
 
 /**
@@ -89,17 +87,14 @@ export function renderNotamsOnMap(
 
 /**
  * Highlights the active NOTAM using the theme's selection amber, places selection markers,
- * fits bounds, and opens its popup.
+ * and fits bounds cleanly without obscuring the geometry with a redundant map popup.
  */
 export function renderSelectedNotamOnMap(
   map: MapLibreMap,
   data: NotamItem,
-  currentIndex: number,
-  stackTotal: number,
-  clickLngLat: LngLatLike | null,
   shouldFly: boolean,
   theme: MapVisualTheme = DAY_MAP_THEME
-): Popup | null {
+): void {
   let highlightFeat: Feature<Geometry, GeoJsonProperties> | null = null;
 
   if (data.geometryType === 'RADIUS' && data.radius && data.coordinates[0]) {
@@ -141,7 +136,4 @@ export function renderSelectedNotamOnMap(
       }
     }
   }
-
-  const popupCoord = clickLngLat || getNotamAnchor(data);
-  return popupCoord ? showNotamMapPopup(map, data, popupCoord, currentIndex, stackTotal) : null;
 }

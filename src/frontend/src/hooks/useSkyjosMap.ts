@@ -2,9 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Map as MapLibreMap,
   NavigationControl,
-  type LngLatLike,
   type MapMouseEvent,
-  type Popup,
 } from 'maplibre-gl';
 import { getMapStyleUrl, MAPTILER_API_KEY } from '../config/env';
 import { analyzeNotam } from '../parser/notam-parser';
@@ -45,7 +43,6 @@ export function useSkyjosMap() {
   const mapRef = useRef<MapLibreMap | null>(null);
   const isStyleReadyRef = useRef(false);
   const isSatelliteRef = useRef(false);
-  const activeNotamPopupRef = useRef<Popup | null>(null);
   const allNotamsRef = useRef<NotamItem[]>([]);
   const selectedStackRef = useRef<NotamItem[]>([]);
   const currentStackIndexRef = useRef(0);
@@ -60,34 +57,14 @@ export function useSkyjosMap() {
   const kml = useKmlLayers(mapRef, isStyleReadyRef, isSatelliteRef);
   const quickMarkState = useQuickMarks(mapRef, isSatelliteRef);
 
-  const closeNotamPopup = useCallback(() => {
-    activeNotamPopupRef.current?.remove();
-    activeNotamPopupRef.current = null;
-  }, []);
-
   const showCurrentFromStack = useCallback(
-    (
-      map: MapLibreMap,
-      stack: NotamItem[],
-      index: number,
-      clickLngLat: LngLatLike | null = null,
-      shouldFly = true
-    ) => {
+    (map: MapLibreMap, stack: NotamItem[], index: number, shouldFly = true) => {
       const data = stack[index];
       if (!data) return;
-      closeNotamPopup();
       const theme = getMapTheme(isSatelliteRef.current);
-      activeNotamPopupRef.current = renderSelectedNotamOnMap(
-        map,
-        data,
-        index,
-        stack.length,
-        clickLngLat,
-        shouldFly,
-        theme
-      );
+      renderSelectedNotamOnMap(map, data, shouldFly, theme);
     },
-    [closeNotamPopup]
+    []
   );
 
   const clearNotamSelection = useCallback(() => {
@@ -95,10 +72,9 @@ export function useSkyjosMap() {
     currentStackIndexRef.current = 0;
     setSelectedStack([]);
     setCurrentStackIndex(0);
-    closeNotamPopup();
     clearMarkers('selection');
     updateMapSource(mapRef.current, 'selected-shape', null);
-  }, [closeNotamPopup]);
+  }, []);
 
   const applyFiltersAndRender = useCallback(
     (map: MapLibreMap, sourceNotams: NotamItem[], shouldFly: boolean) => {
@@ -110,13 +86,13 @@ export function useSkyjosMap() {
       const filtered = filterNotams(sourceNotams, filters);
       setFilteredCount(filtered.length);
 
-      const handleMarkerSelect = (notam: NotamItem, coord: Coordinate) => {
+      const handleMarkerSelect = (notam: NotamItem, _coord: Coordinate) => {
         closeKmlPopup();
         selectedStackRef.current = [notam];
         currentStackIndexRef.current = 0;
         setSelectedStack([notam]);
         setCurrentStackIndex(0);
-        showCurrentFromStack(map, [notam], 0, [coord.lon, coord.lat], true);
+        showCurrentFromStack(map, [notam], 0, true);
       };
 
       renderNotamsOnMap(
@@ -172,7 +148,6 @@ export function useSkyjosMap() {
           map,
           selectedStackRef.current,
           currentStackIndexRef.current,
-          null,
           false
         );
       }
@@ -230,7 +205,7 @@ export function useSkyjosMap() {
           currentStackIndexRef.current = index;
           setSelectedStack(stack);
           setCurrentStackIndex(index);
-          showCurrentFromStack(map, stack, index, e.lngLat, true);
+          showCurrentFromStack(map, stack, index, true);
           return;
         }
       }
@@ -245,14 +220,13 @@ export function useSkyjosMap() {
     });
 
     return () => {
-      closeNotamPopup();
       closeKmlPopup();
       clearMarkers('all');
       map.remove();
       mapRef.current = null;
       isStyleReadyRef.current = false;
     };
-  }, [clearNotamSelection, closeNotamPopup, showCurrentFromStack]);
+  }, [clearNotamSelection, showCurrentFromStack]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -308,7 +282,7 @@ export function useSkyjosMap() {
       if (nextIdx < 0 || nextIdx >= selectedStack.length) return;
       currentStackIndexRef.current = nextIdx;
       setCurrentStackIndex(nextIdx);
-      showCurrentFromStack(map, selectedStack, nextIdx, null, true);
+      showCurrentFromStack(map, selectedStack, nextIdx, true);
     },
     [currentStackIndex, selectedStack, showCurrentFromStack]
   );

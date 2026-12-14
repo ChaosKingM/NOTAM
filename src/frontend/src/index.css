@@ -149,8 +149,7 @@ input[type="number"] {
   border-right-color: var(--accent-color) !important;
 }
 
-.kml-popup-header,
-.notam-popup-header {
+.kml-popup-header {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -188,35 +187,4 @@ input[type="number"] {
   font-size: 0.78rem;
   color: var(--text-muted);
   font-style: italic;
-}
-
-.notam-popup-meta {
-  font-size: 0.76rem;
-  color: var(--text-muted);
-  margin-bottom: 6px;
-}
-
-.notam-popup-stack {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #05080d;
-  background: var(--accent-color);
-  border-radius: 4px;
-  padding: 1px 6px;
-  margin-left: auto;
-}
-
-.notam-popup-raw {
-  margin: 0;
-  padding: 8px;
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid var(--glass-border);
-  border-radius: 6px;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  white-space: pre-wrap;
-  word-break: break-word;
-  max-height: 120px;
-  overflow-y: auto;
 }
