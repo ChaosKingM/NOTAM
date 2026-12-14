@@ -6,6 +6,7 @@ import {
 } from 'maplibre-gl';
 import type { BBox, KmlLayerEntry, KmlParsedResult } from '../types/kml';
 import { escapeHtml, sanitizeHtml } from '../utils/sanitize';
+import { DAY_MAP_THEME, type MapVisualTheme } from './map-theme';
 
 const KML_COLOR_PALETTE = [
   '#a855f7', // Purple
@@ -101,7 +102,11 @@ export function handleKmlMapClick(map: MapLibreMap, e: MapMouseEvent): boolean {
   return true;
 }
 
-function attachEntryToMap(map: MapLibreMap, entry: KmlLayerEntry): void {
+function attachEntryToMap(
+  map: MapLibreMap,
+  entry: KmlLayerEntry,
+  theme: MapVisualTheme = DAY_MAP_THEME
+): void {
   if (!map || !map.getStyle()) return;
 
   for (const layerId of entry.layerIds) {
@@ -146,8 +151,8 @@ function attachEntryToMap(map: MapLibreMap, entry: KmlLayerEntry): void {
   const polyOutlineWidthExpr: ExpressionSpecification = [
     'case',
     ['has', 'stroke-width'],
-    ['to-number', ['get', 'stroke-width'], 2],
-    2,
+    ['to-number', ['get', 'stroke-width'], theme.kmlPolygonOutlineWidth],
+    theme.kmlPolygonOutlineWidth,
   ];
   const lineWidthExpr: ExpressionSpecification = [
     'case',
@@ -212,7 +217,7 @@ function attachEntryToMap(map: MapLibreMap, entry: KmlLayerEntry): void {
       'circle-color': pointColorExpr,
       'circle-radius': 6,
       'circle-stroke-width': 1.5,
-      'circle-stroke-color': '#ffffff',
+      'circle-stroke-color': theme.kmlPointStrokeColor,
       'circle-opacity': 0.95,
     },
   });
@@ -220,7 +225,8 @@ function attachEntryToMap(map: MapLibreMap, entry: KmlLayerEntry): void {
 
 export function addKmlLayers(
   map: MapLibreMap,
-  parsedResults: readonly KmlParsedResult[]
+  parsedResults: readonly KmlParsedResult[],
+  theme: MapVisualTheme = DAY_MAP_THEME
 ): KmlLayerEntry[] {
   const added: KmlLayerEntry[] = [];
 
@@ -251,7 +257,7 @@ export function addKmlLayers(
     };
 
     kmlLayersState.push(entry);
-    attachEntryToMap(map, entry);
+    attachEntryToMap(map, entry, theme);
     added.push(entry);
   }
 
@@ -262,9 +268,12 @@ export function addKmlLayers(
   return added;
 }
 
-export function rehydrateKmlLayers(map: MapLibreMap): void {
+export function rehydrateKmlLayers(
+  map: MapLibreMap,
+  theme: MapVisualTheme = DAY_MAP_THEME
+): void {
   for (const entry of kmlLayersState) {
-    attachEntryToMap(map, entry);
+    attachEntryToMap(map, entry, theme);
   }
 }
 

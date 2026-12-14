@@ -2,6 +2,7 @@ import { useCallback, useState, type RefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { KmlLayerEntry } from '../types/kml';
 import { parseKmlFiles } from '../utils/kml-client';
+import { getMapTheme } from '../map/map-theme';
 import {
   addKmlLayers,
   clearAllKmlLayers,
@@ -18,7 +19,8 @@ export interface KmlStatusState {
 
 export function useKmlLayers(
   mapRef: RefObject<MapLibreMap | null>,
-  isStyleReadyRef: RefObject<boolean>
+  isStyleReadyRef: RefObject<boolean>,
+  isSatelliteRef: RefObject<boolean>
 ) {
   const [kmlLayers, setKmlLayers] = useState<KmlLayerEntry[]>([]);
   const [kmlStatus, setKmlStatus] = useState<KmlStatusState | null>(null);
@@ -37,7 +39,7 @@ export function useKmlLayers(
 
       if (results.length > 0 && map) {
         const addNow = () => {
-          addKmlLayers(map, results);
+          addKmlLayers(map, results, getMapTheme(isSatelliteRef.current));
           setKmlLayers(getKmlLayers());
         };
         if (isStyleReadyRef.current) {
@@ -60,7 +62,7 @@ export function useKmlLayers(
         setKmlStatus(null);
       }
     },
-    [isStyleReadyRef, mapRef]
+    [isSatelliteRef, isStyleReadyRef, mapRef]
   );
 
   const removeKml = useCallback(

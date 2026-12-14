@@ -61,7 +61,7 @@ export function ControlSidebar({
 
       <aside
         id="control-panel"
-        className={`fixed bottom-5 right-5 top-5 z-20 flex w-[360px] flex-col rounded-2xl border border-white/12 bg-glass-panel/85 shadow-2xl backdrop-blur-md transition-transform duration-300 ${
+        className={`hud-glass fixed bottom-5 right-5 top-5 z-20 flex w-[360px] flex-col rounded-2xl transition-transform duration-300 ${
           isCollapsed ? 'translate-x-[380px]' : 'translate-x-0'
         }`}
       >
