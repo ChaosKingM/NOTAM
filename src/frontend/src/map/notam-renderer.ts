@@ -11,6 +11,7 @@ import { DAY_MAP_THEME, type MapVisualTheme } from './map-theme';
 import { setupMapResources, updateMapSource } from './map-layers';
 import { addMarker, clearMarkers } from './map-markers';
 import { showNotamMapPopup } from './notam-popup';
+import { compareNotamSpecificity } from './notam-selection';
 
 /**
  * Renders filtered NOTAM polygons/routes and interactive markers on the map
@@ -31,7 +32,10 @@ export function renderNotamsOnMap(
   const markerColor = theme.notamMarkerColor;
   const features: Feature<Geometry, GeoJsonProperties>[] = [];
 
-  filteredNotams.forEach((n) => {
+  // Render largest outer polygons first so nested/smaller NOTAMs and routes draw cleanly on top
+  const renderOrder = [...filteredNotams].sort((a, b) => compareNotamSpecificity(b, a));
+
+  renderOrder.forEach((n) => {
     const first = n.coordinates[0];
     if (!first) return;
     const globalIdx = allNotams.indexOf(n);
