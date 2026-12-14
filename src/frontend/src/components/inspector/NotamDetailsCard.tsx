@@ -49,7 +49,7 @@ export function NotamDetailsCard({
   return (
     <aside
       id="selection-details"
-      className="hud-glass fixed bottom-8 left-8 z-20 max-h-[calc(100vh-80px)] w-[min(460px,calc(100vw-64px))] overflow-y-auto rounded-xl p-5"
+      className="hud-glass fixed right-4 top-4 z-20 max-h-[calc(100vh-120px)] w-[min(360px,calc(100vw-104px))] overflow-y-auto rounded-2xl p-5"
     >
       <button
         type="button"

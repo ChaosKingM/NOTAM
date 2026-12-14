@@ -17,6 +17,7 @@ import { getMapTheme } from '../map/map-theme';
 import { setupMapResources, updateMapSource } from '../map/map-layers';
 import { addMarker, clearMarkers } from '../map/map-markers';
 import { renderNotamsOnMap, renderSelectedNotamOnMap } from '../map/notam-renderer';
+import { resolveClickedNotamStack } from '../map/notam-selection';
 import {
   closeKmlPopup,
   getActiveKmlLayerIds,
@@ -147,7 +148,7 @@ export function useSkyjosMap() {
     });
 
     mapRef.current = map;
-    map.addControl(new NavigationControl());
+    map.addControl(new NavigationControl(), 'bottom-right');
 
     if (map.isStyleLoaded()) {
       isStyleReadyRef.current = true;
@@ -186,10 +187,25 @@ export function useSkyjosMap() {
       const clickableNotamLayers = ['notam-fill', 'notam-line'].filter((id) =>
         Boolean(map.getLayer(id))
       );
-      const notamHits =
+      const exactHits =
         clickableNotamLayers.length > 0
           ? map.queryRenderedFeatures(e.point, { layers: clickableNotamLayers })
           : [];
+
+      // Add a small hit buffer strictly for thin ROUTE LineStrings so routes nested inside polygons are easy to click
+      const routeBufferHits = map.getLayer('notam-line')
+        ? map
+            .queryRenderedFeatures(
+              [
+                [e.point.x - 5, e.point.y - 5],
+                [e.point.x + 5, e.point.y + 5],
+              ],
+              { layers: ['notam-line'] }
+            )
+            .filter((f) => f.geometry.type === 'LineString')
+        : [];
+
+      const notamHits = [...routeBufferHits, ...exactHits];
 
       if (notamHits.length > 0) {
         closeKmlPopup();
@@ -200,13 +216,18 @@ export function useSkyjosMap() {
               .filter((id) => Number.isInteger(id))
           ),
         ];
-        const stack = ids.map((id) => allNotamsRef.current[id]).filter(Boolean);
-        if (stack.length > 0) {
+        const matched = ids.map((id) => allNotamsRef.current[id]).filter(Boolean);
+        if (matched.length > 0) {
+          const { stack, index } = resolveClickedNotamStack(
+            matched,
+            selectedStackRef.current,
+            currentStackIndexRef.current
+          );
           selectedStackRef.current = stack;
-          currentStackIndexRef.current = 0;
+          currentStackIndexRef.current = index;
           setSelectedStack(stack);
-          setCurrentStackIndex(0);
-          showCurrentFromStack(map, stack, 0, e.lngLat, true);
+          setCurrentStackIndex(index);
+          showCurrentFromStack(map, stack, index, e.lngLat, true);
           return;
         }
       }

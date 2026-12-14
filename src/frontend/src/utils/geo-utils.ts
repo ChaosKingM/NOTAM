@@ -261,3 +261,52 @@ export function getNotamAnchor(notam: BoundsInput | null | undefined): [number, 
   }
   return [sumLon / notam.coordinates.length, sumLat / notam.coordinates.length];
 }
+
+/**
+ * Estimates a NOTAM's ground footprint area in square Nautical Miles (NM²).
+ * Points and routes return 0 so they take priority over surrounding polygons
+ * during nested/overlapping map clicks.
+ */
+export function getNotamFootprintAreaNm2(notam: BoundsInput | null | undefined): number {
+  if (!notam || !notam.coordinates || notam.coordinates.length === 0) return Infinity;
+
+  if (notam.geometryType === 'POINT' || notam.geometryType === 'ROUTE') {
+    return 0;
+  }
+
+  if (notam.geometryType === 'RADIUS' && notam.radius && notam.radius > 0) {
+    return Math.PI * notam.radius * notam.radius;
+  }
+
+  if (notam.geometryType === 'AREA' && notam.coordinates.length >= 3) {
+    let meanLat = 0;
+    for (const c of notam.coordinates) {
+      meanLat += c.lat;
+    }
+    meanLat /= notam.coordinates.length;
+    const cosLat = Math.max(0.01, Math.cos(meanLat * DEG_TO_RAD));
+
+    let twiceArea = 0;
+    const n = notam.coordinates.length;
+    for (let i = 0; i < n; i++) {
+      const curr = notam.coordinates[i];
+      const next = notam.coordinates[(i + 1) % n];
+      const x1 = curr.lon * 60 * cosLat;
+      const y1 = curr.lat * 60;
+      const x2 = next.lon * 60 * cosLat;
+      const y2 = next.lat * 60;
+      twiceArea += x1 * y2 - x2 * y1;
+    }
+
+    const polygonArea = Math.abs(twiceArea) / 2;
+    if (polygonArea > 0) return polygonArea;
+  }
+
+  const bounds = getNotamBounds(notam);
+  if (!bounds) return Infinity;
+  const [[minLon, minLat], [maxLon, maxLat]] = bounds;
+  const meanLat = (minLat + maxLat) / 2;
+  const widthNm = Math.abs(maxLon - minLon) * 60 * Math.max(0.01, Math.cos(meanLat * DEG_TO_RAD));
+  const heightNm = Math.abs(maxLat - minLat) * 60;
+  return widthNm * heightNm;
+}

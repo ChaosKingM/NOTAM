@@ -20,6 +20,19 @@ export const INITIAL_FILTER_STATE: NotamFilterState = {
 };
 
 /**
+ * Returns true when any altitude or date filter deviates from the default state.
+ */
+export function hasActiveNotamFilters(filters: NotamFilterState): boolean {
+  return (
+    filters.datum !== INITIAL_FILTER_STATE.datum ||
+    filters.min.trim() !== '' ||
+    filters.max.trim() !== '' ||
+    filters.dateStart.trim() !== '' ||
+    filters.dateEnd.trim() !== ''
+  );
+}
+
+/**
  * Pure filter pipeline combining altitude datum/bounds and YYMMDD date ranges.
  */
 export function filterNotams(
