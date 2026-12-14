@@ -3,6 +3,7 @@ import { Marker, Popup, type Map as MapLibreMap } from 'maplibre-gl';
 export type MarkerGroup = 'notam' | 'selection' | 'manual';
 
 interface TrackedMarker {
+  id?: string;
   marker: Marker;
   popup: Popup;
 }
@@ -30,6 +31,27 @@ export function clearMarkers(group: MarkerGroup | 'all' = 'notam'): void {
 }
 
 /**
+ * Removes every tracked marker matching a given ID across marker groups.
+ */
+export function removeMarkerById(id: string): boolean {
+  let removedAny = false;
+  for (const group of ['manual', 'notam', 'selection'] as const) {
+    const remaining: TrackedMarker[] = [];
+    for (const item of markerGroups[group]) {
+      if (item.id === id) {
+        item.popup.remove();
+        item.marker.remove();
+        removedAny = true;
+      } else {
+        remaining.push(item);
+      }
+    }
+    markerGroups[group] = remaining;
+  }
+  return removedAny;
+}
+
+/**
  * Creates a new marker and adds it to the map with a hover coordinate tooltip.
  */
 export function addMarker(
@@ -38,7 +60,8 @@ export function addMarker(
   lon: number,
   color = '#00bef0',
   onClick: ((e: MouseEvent) => void) | null = null,
-  group: MarkerGroup = 'notam'
+  group: MarkerGroup = 'notam',
+  id?: string
 ): Marker {
   const marker = new Marker({ color }).setLngLat([lon, lat]).addTo(map);
 
@@ -63,6 +86,6 @@ export function addMarker(
     });
   }
 
-  markerGroups[group].push({ marker, popup });
+  markerGroups[group].push({ id, marker, popup });
   return marker;
 }

@@ -15,6 +15,7 @@ interface CommandRailProps {
   activeTool: HudToolId | null;
   totalNotamCount: number;
   kmlCount: number;
+  quickMarkCount: number;
   hasActiveFilters: boolean;
   isSatellite: boolean;
   onSelectTool: (tool: HudToolId) => void;
@@ -78,6 +79,7 @@ export function CommandRail({
   activeTool,
   totalNotamCount,
   kmlCount,
+  quickMarkCount,
   hasActiveFilters,
   isSatellite,
   onSelectTool,
@@ -148,6 +150,15 @@ export function CommandRail({
                       aria-hidden="true"
                       className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-radar-cyan shadow-[0_0_6px_rgba(0,190,240,0.85)]"
                     />
+                  )}
+
+                  {id === 'mark' && quickMarkCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff5722] px-1 font-mono text-[9px] font-bold leading-none text-white"
+                    >
+                      {quickMarkCount}
+                    </span>
                   )}
                 </button>
               </RailTooltip>
