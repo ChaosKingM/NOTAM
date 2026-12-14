@@ -6,8 +6,10 @@ import { getMapTheme } from '../map/map-theme';
 import {
   addKmlLayers,
   clearAllKmlLayers,
+  focusKmlLayer,
   getKmlLayers,
   removeKmlLayer,
+  toggleKmlLayerVisibility,
 } from '../map/kml-layers';
 
 export type KmlStatusTone = 'info' | 'warning' | 'error';
@@ -65,6 +67,25 @@ export function useKmlLayers(
     [isSatelliteRef, isStyleReadyRef, mapRef]
   );
 
+  const toggleKmlVisibility = useCallback(
+    (id: string) => {
+      const map = mapRef.current;
+      if (!map) return;
+      toggleKmlLayerVisibility(map, id);
+      setKmlLayers(getKmlLayers());
+    },
+    [mapRef]
+  );
+
+  const focusKml = useCallback(
+    (id: string) => {
+      const map = mapRef.current;
+      if (!map) return;
+      focusKmlLayer(map, id);
+    },
+    [mapRef]
+  );
+
   const removeKml = useCallback(
     (id: string) => {
       const map = mapRef.current;
@@ -85,5 +106,13 @@ export function useKmlLayers(
     setKmlStatus(null);
   }, [mapRef]);
 
-  return { kmlLayers, kmlStatus, uploadKmlFiles, removeKml, clearKml };
+  return {
+    kmlLayers,
+    kmlStatus,
+    uploadKmlFiles,
+    toggleKmlVisibility,
+    focusKml,
+    removeKml,
+    clearKml,
+  };
 }

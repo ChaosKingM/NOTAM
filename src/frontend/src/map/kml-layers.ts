@@ -277,6 +277,37 @@ export function rehydrateKmlLayers(
   }
 }
 
+export function toggleKmlLayerVisibility(map: MapLibreMap, id: string): boolean | null {
+  const index = kmlLayersState.findIndex((item) => item.id === id);
+  if (index === -1) return null;
+
+  const current = kmlLayersState[index];
+  const nextVisible = !current.visible;
+  const updated: KmlLayerEntry = { ...current, visible: nextVisible };
+  kmlLayersState[index] = updated;
+
+  const visibility = nextVisible ? 'visible' : 'none';
+  for (const layerId of updated.layerIds) {
+    if (map.getLayer(layerId)) {
+      map.setLayoutProperty(layerId, 'visibility', visibility);
+    }
+  }
+
+  if (!nextVisible) {
+    closeKmlPopup();
+  }
+
+  return nextVisible;
+}
+
+export function focusKmlLayer(map: MapLibreMap, id: string): boolean {
+  const entry = kmlLayersState.find((item) => item.id === id);
+  if (!entry || !entry.bbox) return false;
+
+  fitMapToBboxes(map, [entry.bbox]);
+  return true;
+}
+
 export function removeKmlLayer(map: MapLibreMap, id: string): boolean {
   const index = kmlLayersState.findIndex((item) => item.id === id);
   if (index === -1) return false;
