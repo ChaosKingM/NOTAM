@@ -15,7 +15,7 @@ import {
 } from '../services/notam-filter';
 import { getMapTheme } from '../map/map-theme';
 import { setupMapResources, updateMapSource } from '../map/map-layers';
-import { addMarker, clearMarkers } from '../map/map-markers';
+import { clearMarkers } from '../map/map-markers';
 import { renderNotamsOnMap, renderSelectedNotamOnMap } from '../map/notam-renderer';
 import { resolveClickedNotamStack } from '../map/notam-selection';
 import {
@@ -26,9 +26,11 @@ import {
   rehydrateKmlLayers,
 } from '../map/kml-layers';
 import { useKmlLayers } from './useKmlLayers';
+import { useQuickMarks } from './useQuickMarks';
 import type { Coordinate, NotamItem } from '../types/notam';
 
 export type { KmlStatusState, KmlStatusTone } from './useKmlLayers';
+export type { QuickMarkEntry } from './useQuickMarks';
 export type { NotamFilterState } from '../services/notam-filter';
 
 const NOTAM_INTERACTIVE_LAYERS = [
@@ -56,6 +58,7 @@ export function useSkyjosMap() {
   const [isSatellite, setIsSatellite] = useState(false);
 
   const kml = useKmlLayers(mapRef, isStyleReadyRef, isSatelliteRef);
+  const quickMarkState = useQuickMarks(mapRef, isSatelliteRef);
 
   const closeNotamPopup = useCallback(() => {
     activeNotamPopupRef.current?.remove();
@@ -276,8 +279,13 @@ export function useSkyjosMap() {
     setFilteredCount(0);
     clearNotamSelection();
     updateMapSource(mapRef.current, 'notam-shapes', []);
-    clearMarkers('all');
+    clearMarkers('notam');
+    clearMarkers('selection');
   }, [clearNotamSelection]);
+
+  const resetFilters = useCallback(() => {
+    setFilters(INITIAL_FILTER_STATE);
+  }, []);
 
   const toggleMapStyle = useCallback(() => {
     const map = mapRef.current;
@@ -290,18 +298,6 @@ export function useSkyjosMap() {
       map.setStyle(getMapStyleUrl(theme.styleName));
       return next;
     });
-  }, []);
-
-  const flyToQuickMark = useCallback((latStr: string, lonStr: string) => {
-    const map = mapRef.current;
-    if (!map) return;
-    const lat = parseFloat(latStr);
-    const lon = parseFloat(lonStr);
-    if (!Number.isNaN(lat) && !Number.isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-      const theme = getMapTheme(isSatelliteRef.current);
-      map.flyTo({ center: [lon, lat], zoom: 12 });
-      addMarker(map, lat, lon, theme.quickMarkColor, null, 'manual');
-    }
   }, []);
 
   const stepSelectedStack = useCallback(
@@ -326,14 +322,15 @@ export function useSkyjosMap() {
     selectedNotam: selectedStack[currentStackIndex] ?? null,
     filters,
     setFilters,
+    resetFilters,
     isSatellite,
     mapThemeMode: getMapTheme(isSatellite).mode,
     ...kml,
+    ...quickMarkState,
     analyzeAndPlot,
     clearAllNotams,
     clearNotamSelection,
     stepSelectedStack,
     toggleMapStyle,
-    flyToQuickMark,
   };
 }

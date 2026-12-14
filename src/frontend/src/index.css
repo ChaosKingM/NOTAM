@@ -33,6 +33,7 @@
 }
 
 :root {
+  color-scheme: dark;
   --bg-dark: #0b0e14;
   --sidebar-bg: rgba(20, 24, 33, 0.85);
   --card-elevated: #181e29;
@@ -84,6 +85,18 @@ body,
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Hide harsh native number input spinners in dark Glass Cockpit inputs */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 /* Scrollbar polish */
