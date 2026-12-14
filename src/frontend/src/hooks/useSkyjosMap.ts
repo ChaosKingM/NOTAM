@@ -13,6 +13,7 @@ import {
   INITIAL_FILTER_STATE,
   type NotamFilterState,
 } from '../services/notam-filter';
+import { getMapTheme } from '../map/map-theme';
 import { setupMapResources, updateMapSource } from '../map/map-layers';
 import { addMarker, clearMarkers } from '../map/map-markers';
 import { renderNotamsOnMap, renderSelectedNotamOnMap } from '../map/notam-renderer';
@@ -40,6 +41,7 @@ export function useSkyjosMap() {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const isStyleReadyRef = useRef(false);
+  const isSatelliteRef = useRef(false);
   const activeNotamPopupRef = useRef<Popup | null>(null);
   const allNotamsRef = useRef<NotamItem[]>([]);
   const selectedStackRef = useRef<NotamItem[]>([]);
@@ -52,7 +54,7 @@ export function useSkyjosMap() {
   const [filters, setFilters] = useState<NotamFilterState>(INITIAL_FILTER_STATE);
   const [isSatellite, setIsSatellite] = useState(false);
 
-  const kml = useKmlLayers(mapRef, isStyleReadyRef);
+  const kml = useKmlLayers(mapRef, isStyleReadyRef, isSatelliteRef);
 
   const closeNotamPopup = useCallback(() => {
     activeNotamPopupRef.current?.remove();
@@ -70,13 +72,15 @@ export function useSkyjosMap() {
       const data = stack[index];
       if (!data) return;
       closeNotamPopup();
+      const theme = getMapTheme(isSatelliteRef.current);
       activeNotamPopupRef.current = renderSelectedNotamOnMap(
         map,
         data,
         index,
         stack.length,
         clickLngLat,
-        shouldFly
+        shouldFly,
+        theme
       );
     },
     [closeNotamPopup]
@@ -111,7 +115,14 @@ export function useSkyjosMap() {
         showCurrentFromStack(map, [notam], 0, [coord.lon, coord.lat], true);
       };
 
-      renderNotamsOnMap(map, sourceNotams, filtered, handleMarkerSelect, shouldFly);
+      renderNotamsOnMap(
+        map,
+        sourceNotams,
+        filtered,
+        handleMarkerSelect,
+        shouldFly,
+        getMapTheme(isSatelliteRef.current)
+      );
     },
     [filters, showCurrentFromStack]
   );
@@ -140,17 +151,18 @@ export function useSkyjosMap() {
 
     if (map.isStyleLoaded()) {
       isStyleReadyRef.current = true;
-      setupMapResources(map);
+      setupMapResources(map, getMapTheme(isSatelliteRef.current));
     }
 
     map.on('style.load', () => {
+      const theme = getMapTheme(isSatelliteRef.current);
       isStyleReadyRef.current = true;
-      setupMapResources(map);
+      setupMapResources(map, theme);
       initKmlMapInteractions();
       if (allNotamsRef.current.length > 0) {
         applyFiltersRef.current(map, allNotamsRef.current, false);
       }
-      rehydrateKmlLayers(map);
+      rehydrateKmlLayers(map, theme);
       if (selectedStackRef.current.length > 0) {
         showCurrentFromStack(
           map,
@@ -251,8 +263,10 @@ export function useSkyjosMap() {
     if (!map) return;
     setIsSatellite((prev) => {
       const next = !prev;
+      isSatelliteRef.current = next;
       isStyleReadyRef.current = false;
-      map.setStyle(getMapStyleUrl(next ? 'hybrid' : 'basic'));
+      const theme = getMapTheme(next);
+      map.setStyle(getMapStyleUrl(theme.styleName));
       return next;
     });
   }, []);
@@ -263,8 +277,9 @@ export function useSkyjosMap() {
     const lat = parseFloat(latStr);
     const lon = parseFloat(lonStr);
     if (!Number.isNaN(lat) && !Number.isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+      const theme = getMapTheme(isSatelliteRef.current);
       map.flyTo({ center: [lon, lat], zoom: 12 });
-      addMarker(map, lat, lon, '#ff5722', null, 'manual');
+      addMarker(map, lat, lon, theme.quickMarkColor, null, 'manual');
     }
   }, []);
 
@@ -291,6 +306,7 @@ export function useSkyjosMap() {
     filters,
     setFilters,
     isSatellite,
+    mapThemeMode: getMapTheme(isSatellite).mode,
     ...kml,
     analyzeAndPlot,
     clearAllNotams,

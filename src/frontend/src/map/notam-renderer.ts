@@ -7,24 +7,28 @@ import {
   getNotamAnchor,
   getNotamBounds,
 } from '../utils/geo-utils';
+import { DAY_MAP_THEME, type MapVisualTheme } from './map-theme';
 import { setupMapResources, updateMapSource } from './map-layers';
 import { addMarker, clearMarkers } from './map-markers';
 import { showNotamMapPopup } from './notam-popup';
 
 /**
- * Renders filtered NOTAM polygons/routes and interactive markers on the map.
+ * Renders filtered NOTAM polygons/routes and interactive markers on the map
+ * using Day/Night contrast-aware colors.
  */
 export function renderNotamsOnMap(
   map: MapLibreMap,
   allNotams: readonly NotamItem[],
   filteredNotams: readonly NotamItem[],
   onSelectNotam: (notam: NotamItem, coord: Coordinate) => void,
-  shouldFly: boolean
+  shouldFly: boolean,
+  theme: MapVisualTheme = DAY_MAP_THEME
 ): void {
-  setupMapResources(map);
+  setupMapResources(map, theme);
   clearMarkers('notam');
   clearMarkers('selection');
 
+  const markerColor = theme.notamMarkerColor;
   const features: Feature<Geometry, GeoJsonProperties>[] = [];
 
   filteredNotams.forEach((n) => {
@@ -36,7 +40,7 @@ export function renderNotamsOnMap(
       const feat = createCircleFeature(first.lon, first.lat, n.radius);
       feat.properties = { id: globalIdx };
       features.push(feat);
-      addMarker(map, first.lat, first.lon, '#00bef0', () => onSelectNotam(n, first), 'notam');
+      addMarker(map, first.lat, first.lon, markerColor, () => onSelectNotam(n, first), 'notam');
     } else if (n.geometryType === 'AREA') {
       const coords = n.coordinates.map((c) => [c.lon, c.lat]);
       coords.push(coords[0]);
@@ -47,7 +51,7 @@ export function renderNotamsOnMap(
       });
       n.coordinates.forEach((coord) => {
         if (!coord.isGenerated) {
-          addMarker(map, coord.lat, coord.lon, '#00bef0', () => onSelectNotam(n, coord), 'notam');
+          addMarker(map, coord.lat, coord.lon, markerColor, () => onSelectNotam(n, coord), 'notam');
         }
       });
     } else if (n.geometryType === 'ROUTE') {
@@ -58,13 +62,13 @@ export function renderNotamsOnMap(
         geometry: { type: 'LineString', coordinates: coords },
       });
       const start = n.coordinates[0];
-      addMarker(map, start.lat, start.lon, '#00bef0', () => onSelectNotam(n, start), 'notam');
+      addMarker(map, start.lat, start.lon, markerColor, () => onSelectNotam(n, start), 'notam');
       if (n.coordinates.length > 1) {
         const end = n.coordinates[n.coordinates.length - 1];
-        addMarker(map, end.lat, end.lon, '#00bef0', () => onSelectNotam(n, end), 'notam');
+        addMarker(map, end.lat, end.lon, markerColor, () => onSelectNotam(n, end), 'notam');
       }
     } else {
-      addMarker(map, first.lat, first.lon, '#00bef0', () => onSelectNotam(n, first), 'notam');
+      addMarker(map, first.lat, first.lon, markerColor, () => onSelectNotam(n, first), 'notam');
     }
   });
 
@@ -80,7 +84,8 @@ export function renderNotamsOnMap(
 }
 
 /**
- * Highlights the active NOTAM in amber, places selection markers, fits bounds, and opens its popup.
+ * Highlights the active NOTAM using the theme's selection amber, places selection markers,
+ * fits bounds, and opens its popup.
  */
 export function renderSelectedNotamOnMap(
   map: MapLibreMap,
@@ -88,12 +93,17 @@ export function renderSelectedNotamOnMap(
   currentIndex: number,
   stackTotal: number,
   clickLngLat: LngLatLike | null,
-  shouldFly: boolean
+  shouldFly: boolean,
+  theme: MapVisualTheme = DAY_MAP_THEME
 ): Popup | null {
   let highlightFeat: Feature<Geometry, GeoJsonProperties> | null = null;
 
   if (data.geometryType === 'RADIUS' && data.radius && data.coordinates[0]) {
-    highlightFeat = createCircleFeature(data.coordinates[0].lon, data.coordinates[0].lat, data.radius);
+    highlightFeat = createCircleFeature(
+      data.coordinates[0].lon,
+      data.coordinates[0].lat,
+      data.radius
+    );
   } else if (data.geometryType === 'AREA' && data.coordinates.length > 0) {
     const pc = data.coordinates.map((c) => [c.lon, c.lat]);
     highlightFeat = {
@@ -116,7 +126,7 @@ export function renderSelectedNotamOnMap(
   if (data.coordinates.length > 0) {
     data.coordinates.forEach((coord) => {
       if (!coord.isGenerated) {
-        addMarker(map, coord.lat, coord.lon, '#ff9800', null, 'selection');
+        addMarker(map, coord.lat, coord.lon, theme.selectedMarkerColor, null, 'selection');
       }
     });
 

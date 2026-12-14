@@ -1,5 +1,5 @@
 import { useSkyjosMap } from './hooks/useSkyjosMap';
-import { MapCanvas } from './components/map/MapCanvas';
+import { MapViewport } from './components/map/MapViewport';
 import { NotamDetailsCard } from './components/inspector/NotamDetailsCard';
 import { ControlSidebar } from './components/sidebar/ControlSidebar';
 
@@ -14,6 +14,7 @@ export function App() {
     filters,
     setFilters,
     isSatellite,
+    mapThemeMode,
     kmlLayers,
     kmlStatus,
     analyzeAndPlot,
@@ -28,8 +29,11 @@ export function App() {
   } = useSkyjosMap();
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-cockpit-void text-ink-primary">
-      <MapCanvas containerRef={mapContainerRef} />
+    <div
+      data-map-theme={mapThemeMode}
+      className="relative h-full w-full overflow-hidden bg-cockpit-void text-ink-primary"
+    >
+      <MapViewport containerRef={mapContainerRef} themeMode={mapThemeMode} />
 
       {selectedNotam && (
         <NotamDetailsCard
