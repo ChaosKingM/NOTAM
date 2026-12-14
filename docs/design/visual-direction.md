@@ -17,8 +17,8 @@
 ### Official Brand Mark (Selected — Issue #16)
 - **Selected Concept:** **Concept A — `Radar Wing`** (circular radar sweep arc intersected by an ascending delta wing in `#00BEF0` with a `#00FF88` signal apex dot).
 - **Assets:**
-  - Transparent brand mark: `src/frontend/assets/logo-radar-wing.svg`
-  - Browser-tab optimized favicon: `src/frontend/assets/favicon.svg`
+  - Transparent brand mark: `src/frontend/public/assets/logo-radar-wing.svg`
+  - Browser-tab optimized favicon: `src/frontend/public/assets/favicon.svg`
 - **Figma Reference:** [Section 7 — Brand Exploration](https://www.figma.com/design/H97ongtGHcBpdgq5gWamAa/NOTAM?node-id=9-189)
 
 ---

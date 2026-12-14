@@ -1,0 +1,186 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* ==========================================================================
+   SKYJOS TOKENS — GLASS COCKPIT DESIGN SYSTEM (21 Figma Tokens)
+   ========================================================================== */
+@theme {
+  --color-cockpit-void: #0b0e14;
+  --color-glass-panel: #141821;
+  --color-card-elevated: #181e29;
+  --color-raw-terminal: #070a0f;
+  --color-radar-cyan: #00bef0;
+  --color-signal-green: #00ff88;
+  --color-active-amber: #ff9800;
+  --color-caution-gold: #ffd54f;
+  --color-alert-coral: #ff8a80;
+  --color-ink-primary: #e0e6ed;
+  --color-ink-muted: #9ba6b5;
+  --color-ink-on-accent: #05080d;
+
+  /* KML Rotating Layer Palette */
+  --color-kml-purple: #a855f7;
+  --color-kml-emerald: #22c55e;
+  --color-kml-rose: #f43f5e;
+  --color-kml-amber: #eab308;
+  --color-kml-pink: #ec4899;
+  --color-kml-teal: #14b8a6;
+  --color-kml-orange: #f97316;
+  --color-kml-indigo: #6366f1;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  --bg-dark: #0b0e14;
+  --sidebar-bg: rgba(20, 24, 33, 0.85);
+  --card-elevated: #181e29;
+  --raw-terminal: #070a0f;
+  --accent-color: #00bef0;
+  --text-primary: #e0e6ed;
+  --text-muted: #9ba6b5;
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --danger-color: #ff8a80;
+  --warning-color: #ffd54f;
+  --success-color: #00ff88;
+  --active-amber: #ff9800;
+  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-dark);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* MapLibre Popup (Dark Glass Cockpit) */
+.maplibregl-popup-content {
+  background: rgba(10, 14, 20, 0.94) !important;
+  backdrop-filter: blur(12px) saturate(160%);
+  color: var(--text-primary) !important;
+  border: 1px solid var(--accent-color);
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.75);
+  font-family: var(--font-sans);
+}
+
+.maplibregl-popup-close-button {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  padding: 4px 8px;
+  background: transparent;
+}
+
+.maplibregl-popup-close-button:hover {
+  color: #ff5252;
+  background: transparent;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--accent-color) !important;
+  border-bottom-color: var(--accent-color) !important;
+  border-left-color: var(--accent-color) !important;
+  border-right-color: var(--accent-color) !important;
+}
+
+.kml-popup-header,
+.notam-popup-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  padding-right: 16px;
+  font-size: 0.88rem;
+}
+
+.kml-popup-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.kml-popup-source {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.kml-popup-desc {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  max-height: 180px;
+  overflow-y: auto;
+  word-break: break-word;
+}
+
+.kml-popup-desc a {
+  color: var(--accent-color);
+}
+
+.kml-popup-empty {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.notam-popup-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.notam-popup-stack {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #05080d;
+  background: var(--accent-color);
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-left: auto;
+}
+
+.notam-popup-raw {
+  margin: 0;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 120px;
+  overflow-y: auto;
+}
