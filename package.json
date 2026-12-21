@@ -28,7 +28,7 @@
   },
   "homepage": "https://github.com/ChaosKingM/NOTAM#readme",
   "dependencies": {
-    "@radix-ui/react-dropdown-menu": "^2.2.4",
+    "@radix-ui/react-dropdown-menu": "^2.3.1",
     "@radix-ui/react-tooltip": "^1.4.4",
     "@tmcw/togeojson": "^7.1.4",
     "@xmldom/xmldom": "^0.9.12",
